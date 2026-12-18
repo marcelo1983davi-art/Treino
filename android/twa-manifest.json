@@ -1,0 +1,45 @@
+{
+  "packageId": "io.github.marcelo1983daviart.treino",
+  "host": "marcelo1983davi-art.github.io",
+  "name": "Marcelo Treino",
+  "launcherName": "M. Treino",
+  "display": "standalone",
+  "themeColor": "#0B0F0A",
+  "themeColorDark": "#0B0F0A",
+  "navigationColor": "#0B0F0A",
+  "navigationColorDark": "#0B0F0A",
+  "navigationDividerColor": "#0B0F0A",
+  "navigationDividerColorDark": "#0B0F0A",
+  "backgroundColor": "#0B0F0A",
+  "enableNotifications": false,
+  "startUrl": "/Treino/index.html",
+  "iconUrl": "https://marcelo1983davi-art.github.io/Treino/icons/icon-512.png",
+  "maskableIconUrl": "https://marcelo1983davi-art.github.io/Treino/icons/icon-maskable-512.png",
+  "splashScreenFadeOutDuration": 300,
+  "signingKey": {
+    "path": "./android.keystore",
+    "alias": "android"
+  },
+  "appVersion": "1.1.0",
+  "appVersionCode": 1,
+  "shortcuts": [],
+  "generatorApp": "bubblewrap-cli",
+  "webManifestUrl": "https://marcelo1983davi-art.github.io/Treino/manifest.webmanifest",
+  "fallbackType": "customtabs",
+  "features": {},
+  "enableSiteSettingsShortcut": true,
+  "isChromeOSOnly": false,
+  "isMetaQuest": false,
+  "fullScopeUrl": "https://marcelo1983davi-art.github.io/Treino/",
+  "minSdkVersion": 24,
+  "orientation": "portrait",
+  "fingerprints": [
+    {
+      "name": "Marcelo Treino (chave propria, APK direto)",
+      "value": "1A:FC:32:26:C9:FF:B3:6E:AC:60:74:32:CD:12:7B:7B:09:0E:7E:59:64:FE:72:30:82:2C:D8:04:31:99:13:4A"
+    }
+  ],
+  "additionalTrustedOrigins": [],
+  "retainedBundles": [],
+  "displayOverride": []
+}

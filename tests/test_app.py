@@ -182,5 +182,31 @@ class TestSegurancaESql(unittest.TestCase):
         self.assertNotIn("using (true)", sql)
 
 
+    def test_apk_twa_configurado(self):
+        import json, re
+        twa = json.loads(read("android/twa-manifest.json"))
+        self.assertEqual(twa["packageId"], "io.github.marcelo1983daviart.treino")
+        self.assertEqual(twa["host"], "marcelo1983davi-art.github.io")
+        self.assertEqual(twa["fullScopeUrl"],
+                         "https://marcelo1983davi-art.github.io/Treino/")
+        self.assertGreaterEqual(twa["appVersionCode"], 1)
+        # Assetlinks bate com pacote e impressao digital do twa-manifest.
+        for caminho in (".well-known/assetlinks.json",
+                        "site-raiz/.well-known/assetlinks.json"):
+            links = json.loads(read(caminho))
+            alvo = links[0]["target"]
+            self.assertEqual(alvo["package_name"], twa["packageId"])
+            fp = alvo["sha256_cert_fingerprints"][0]
+            self.assertRegex(fp, r"^([0-9A-F]{2}:){31}[0-9A-F]{2}$")
+            self.assertEqual(fp, twa["fingerprints"][0]["value"])
+        # Workflow gera APK assinado via Secrets, sem chave no repo.
+        wf = read(".github/workflows/gerar-apk.yml")
+        for trecho in ("ANDROID_KEYSTORE_BASE64", "bubblewrap build",
+                       "GITHUB_RUN_NUMBER", "gh release create"):
+            self.assertIn(trecho, wf)
+        self.assertIn("*.keystore", read(".gitignore"))
+        self.assertFalse((ROOT / "android" / "android.keystore").exists())
+
+
 if __name__ == "__main__":
     unittest.main()

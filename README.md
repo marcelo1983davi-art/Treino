@@ -88,3 +88,9 @@ pare e troque de serviço.
 A chave anon no site é pública por desenho; quem separa os dados de
 cada aluno são as políticas RLS de `supabase/schema.sql`, e a chave
 `service_role` nunca sai do painel do Supabase.
+
+## APK Android (Etapa 4)
+
+TWA via Bubblewrap no GitHub Actions, assinado com chave própria fora do
+repositório, Release baixável e atualização por cima. Passo a passo,
+Secrets, `assetlinks.json` na raiz e teste no celular: ver `docs/APK.md`.
