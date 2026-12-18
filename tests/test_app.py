@@ -101,10 +101,12 @@ class TestSegurancaESql(unittest.TestCase):
             # o que não pode é uma chave atribuída no cliente.
             self.assertIsNone(re.search(r"service_?role\s*[:=]", read(rel), re.I), rel)
 
-    def test_config_sem_segredo_preenchido(self):
+    def test_config_ligada_ao_supabase_real(self):
         config = read("js/config.js")
-        self.assertIn('supabaseUrl: ""', config)
-        self.assertIn('supabaseAnonKey: ""', config)
+        self.assertIn("https://rfydhoiqbafnlszznvor.supabase.co", config)
+        # Somente chave publicável no cliente, nunca secreta/service_role.
+        self.assertIn("sb_publishable_", config)
+        self.assertNotIn("sb_secret_", config)
 
     def test_rls_ligado_em_todas_as_tabelas(self):
         sql = read("supabase/schema.sql").lower()

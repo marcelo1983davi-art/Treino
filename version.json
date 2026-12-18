@@ -1,1 +1,1 @@
-{"notes":"Primeira versão publicável: cadastro, treino por aluno, registro de cargas, histórico, área do personal, privacidade, exclusão de conta e PWA offline.","released_at":"2026-12-18","version":"1.0.0"}
+{"notes":"App ligado ao Supabase real (login e dados por aluno) e publicado no GitHub Pages.","released_at":"2026-12-18","version":"1.0.1"}

@@ -3,6 +3,12 @@
 Toda mudança publicada ganha uma entrada aqui, com número de versão novo.
 O mesmo número vai em `version.json`, no rodapé do app e no `sw.js`.
 
+## 1.0.1 — 2026-12-18
+- Ligação ao Supabase real: URL do projeto e chave publicável em
+  `js/config.js` (chave pública; proteção dos dados pelo RLS).
+- Publicação no GitHub Pages:
+  https://marcelo1983davi-art.github.io/Treino/
+
 ## 1.0.0 — 2026-12-18
 - Reconstrução do cronograma estático como app com cadastro.
 - Aluno: vê o próprio treino, registra carga/repetições, marca treino
