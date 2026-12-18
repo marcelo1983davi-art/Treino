@@ -1,1 +1,1 @@
-{"notes":"App ligado ao Supabase real (login e dados por aluno) e publicado no GitHub Pages.","released_at":"2026-12-18","version":"1.0.1"}
+{"notes": "Correção do login: conta sem profile ganha profile de aluno automaticamente e erros aparecem em português amigável.", "released_at": "2026-12-18", "version": "1.0.2"}

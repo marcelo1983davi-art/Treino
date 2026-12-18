@@ -99,6 +99,15 @@ create trigger on_auth_user_created
   after insert on auth.users
   for each row execute function public.handle_new_user();
 
+-- Contas criadas antes do trigger (ou se ele falhou) ganham profile aqui.
+-- Idempotente: rodar o schema de novo não duplica nem apaga nada.
+insert into public.profiles (id, name, email, role)
+select u.id,
+       coalesce(u.raw_user_meta_data ->> 'name', split_part(u.email, '@', 1)),
+       u.email, 'student'
+from auth.users u
+on conflict (id) do nothing;
+
 -- ===== Ninguém vira admin sozinho: role só muda fora do app =====
 create or replace function public.prevent_role_change()
 returns trigger
@@ -154,8 +163,14 @@ create policy profiles_update_own on public.profiles
   for update to authenticated
   using (id = auth.uid())
   with check (id = auth.uid());
--- Sem política de insert/delete para usuários: perfil nasce pelo trigger
--- e morre em cascata com a conta.
+-- Fallback do app: usuário autenticado pode criar SOMENTE o próprio
+-- profile, e somente como aluno, caso o trigger não tenha criado.
+drop policy if exists profiles_insert_own_student on public.profiles;
+create policy profiles_insert_own_student on public.profiles
+  for insert to authenticated
+  with check (id = auth.uid() and role = 'student');
+-- Sem política de delete para usuários: profile morre em cascata
+-- com a conta.
 
 -- ===== Políticas: workouts (aluno lê o dele; admin monta) =====
 drop policy if exists workouts_select_own_or_admin on public.workouts;

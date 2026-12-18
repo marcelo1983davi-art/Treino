@@ -131,6 +131,26 @@ class TestSegurancaESql(unittest.TestCase):
         self.assertIn("delete_my_account", sql)
         self.assertIn("delete from auth.users where id = auth.uid()", sql)
 
+
+    def test_login_sem_profile_cria_fallback(self):
+        js = read("js/app.js")
+        # Busca de profile não pode quebrar quando a linha não existe.
+        self.assertIn("maybeSingle()", js)
+        self.assertNotIn('.eq("id", user.id).single()', js)
+        # Fallback cria profile de aluno com nome de metadata/e-mail.
+        self.assertIn("user_metadata", js)
+        self.assertIn('role: "student"', js)
+        self.assertIn('.from("profiles")', js)
+        # Erros crus do servidor não vão para a tela.
+        self.assertIn("friendlyError", js)
+        self.assertNotIn("err.message || String(err)", js)
+        sql = read("supabase/schema.sql").lower()
+        # Política de insert só do próprio profile e só como aluno,
+        # mais backfill idempotente para contas já criadas.
+        self.assertIn("profiles_insert_own_student", sql)
+        self.assertIn("with check (id = auth.uid() and role = 'student')", sql)
+        self.assertIn("on conflict (id) do nothing", sql)
+
     def test_sem_politica_aberta_para_anonimo(self):
         sql = read("supabase/schema.sql").lower()
         self.assertNotIn("to anon", sql)

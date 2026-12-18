@@ -7,7 +7,7 @@
    ===================================================================== */
 
 /* ===== 1. Constantes e estado ===== */
-const APP_VERSION = "1.0.1";
+const APP_VERSION = "1.0.2";
 const QUEUE_KEY = "mt_offline_queue_v1";
 const DEMO_KEY = "mt_demo_db_v1";
 const DEMO_SESSION_KEY = "mt_demo_session_v1";
@@ -29,6 +29,28 @@ const uid = () => (crypto.randomUUID ? crypto.randomUUID()
 const fmtDate = (iso) => new Date(iso).toLocaleString("pt-BR",
   { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 
+/* Mensagens amigáveis: nunca mostrar erro cru do servidor ao usuário. */
+function friendlyError(err) {
+  const raw = String(err?.message || err || "").toLowerCase();
+  const code = String(err?.code || "");
+  if (raw.includes("invalid login credentials"))
+    return "E-mail ou senha incorretos. Confira e tente de novo.";
+  if (raw.includes("email not confirmed"))
+    return "Confirme seu e-mail pelo link que enviamos e depois entre.";
+  if (raw.includes("already registered") || raw.includes("already exists"))
+    return "Este e-mail já tem conta. Use a aba Entrar.";
+  if (raw.includes("password") && (raw.includes("least") || raw.includes("weak") || raw.includes("short")))
+    return "Senha muito curta ou fraca. Use pelo menos 6 caracteres.";
+  if (raw.includes("rate limit") || raw.includes("too many"))
+    return "Muitas tentativas seguidas. Espere um pouco e tente de novo.";
+  if (raw.includes("failed to fetch") || raw.includes("network"))
+    return "Sem conexão com o servidor. Confira a internet e tente de novo.";
+  if (code === "PGRST116" || raw.includes("coerce"))
+    return "Não encontramos seu cadastro completo. Saia, entre de novo e, se continuar, fale com o personal.";
+  if (raw.includes("row-level security") || raw.includes("permission denied"))
+    return "Seu cadastro ainda não foi liberado no servidor. Fale com o personal para concluir a configuração.";
+  return "Algo não deu certo agora. Tente de novo em alguns instantes.";
+}
 function toast(msg) {
   const el = $("#toast");
   el.textContent = msg;
@@ -84,7 +106,7 @@ const Data = {
     if (SUPABASE_READY) {
       const { error } = await sb.auth.signUp({ email, password,
         options: { data: { name } } });
-      if (error) throw error;
+      if (error) throw new Error(friendlyError(error));
       return "Conta criada. Se o e-mail pedir confirmação, confirme e depois entre.";
     }
     const db = demoDb();
@@ -97,7 +119,7 @@ const Data = {
   async signIn(email, password) {
     if (SUPABASE_READY) {
       const { error } = await sb.auth.signInWithPassword({ email, password });
-      if (error) throw error;
+      if (error) throw new Error(friendlyError(error));
       return;
     }
     const db = demoDb();
@@ -116,9 +138,33 @@ const Data = {
       const { data: { user } } = await sb.auth.getUser();
       if (!user) return null;
       const { data: profile, error } = await sb.from("profiles")
-        .select("id,name,email,role").eq("id", user.id).single();
-      if (error) throw error;
-      return profile;
+        .select("id,name,email,role").eq("id", user.id).maybeSingle();
+      if (error) throw new Error(friendlyError(error));
+      if (profile) return profile;
+      /* Fallback: conta autenticada sem profile (ex.: trigger não rodou).
+         Cria o próprio profile de aluno, permitido pela política
+         profiles_insert_own_student, e continua o login. */
+      const meta = user.user_metadata || {};
+      const fallback = {
+        id: user.id,
+        name: meta.name || meta.full_name ||
+          (user.email ? user.email.split("@")[0] : "Aluno"),
+        email: user.email || "",
+        role: "student"
+      };
+      const { data: created, error: insertError } = await sb.from("profiles")
+        .insert(fallback).select("id,name,email,role").maybeSingle();
+      if (!insertError && created) return created;
+      /* Corrida com o trigger ou profile criado em outra aba: relê. */
+      const { data: again } = await sb.from("profiles")
+        .select("id,name,email,role").eq("id", user.id).maybeSingle();
+      if (again) return again;
+      /* Sem conseguir gravar (ex.: política ainda não aplicada no banco),
+         não trava o login: entra como aluno com os dados da conta.
+         O personal precisa aplicar o schema atualizado para o profile
+         ficar salvo e aparecer na lista de alunos. */
+      console.error("profile fallback não gravado:", insertError);
+      return fallback;
     }
     const id = localStorage.getItem(DEMO_SESSION_KEY);
     const user = demoDb().users.find((u) => u.id === id);
@@ -443,7 +489,7 @@ function route() {
 }
 function showError(err) {
   console.error(err);
-  toast("Algo não deu certo: " + (err.message || err));
+  toast(friendlyError(err));
 }
 function bindAuth() {
   const setTab = (login) => {
@@ -462,7 +508,7 @@ function bindAuth() {
       await Data.signIn(fd.get("email").trim().toLowerCase(), fd.get("password"));
       await refreshSession();
       await Queue.flush();
-    } catch (err) { $("#auth-error").textContent = err.message || String(err); }
+    } catch (err) { $("#auth-error").textContent = friendlyError(err); }
   });
   $("#signup-form").addEventListener("submit", async (ev) => {
     ev.preventDefault();
@@ -472,7 +518,7 @@ function bindAuth() {
         fd.get("email").trim().toLowerCase(), fd.get("password"));
       if (msg) toast(msg);
       await refreshSession();
-    } catch (err) { $("#auth-error").textContent = err.message || String(err); }
+    } catch (err) { $("#auth-error").textContent = friendlyError(err); }
   });
   $("#demo-student").addEventListener("click", async () => {
     await Data.signIn("aluno@demo.local", "demo1234"); refreshSession();
@@ -502,7 +548,7 @@ function bindAuth() {
       currentUser = null;
       toast("Conta excluída.");
       location.hash = "#/inicio"; route();
-    } catch (err) { $("#delete-error").textContent = err.message || String(err); }
+    } catch (err) { $("#delete-error").textContent = friendlyError(err); }
   });
 }
 

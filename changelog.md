@@ -3,6 +3,15 @@
 Toda mudança publicada ganha uma entrada aqui, com número de versão novo.
 O mesmo número vai em `version.json`, no rodapé do app e no `sw.js`.
 
+## 1.0.2 — 2026-12-18
+- Correção do erro de login "Cannot coerce the result to a single
+  JSON object": conta autenticada sem linha em `profiles` agora cria
+  o próprio profile de aluno e entra normalmente (fallback no app +
+  política `profiles_insert_own_student` e backfill idempotente no
+  `supabase/schema.sql` — reaplicar o schema no banco já publicado).
+- Mensagens de erro de autenticação em português amigável, sem
+  mostrar erro cru do servidor.
+
 ## 1.0.1 — 2026-12-18
 - Ligação ao Supabase real: URL do projeto e chave publicável em
   `js/config.js` (chave pública; proteção dos dados pelo RLS).
