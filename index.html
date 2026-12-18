@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b0f0a">
+  <meta name="description" content="Treino do aluno montado pelo personal, com registro de cargas e histórico.">
+  <title>Marcelo Treino</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" type="image/svg+xml" href="icons/icon.svg">
+  <link rel="apple-touch-icon" type="image/svg+xml" href="icons/icon.svg">
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <!-- ===== Cabeçalho ===== -->
+  <header class="topbar">
+    <a class="brand" href="#/inicio" aria-label="Marcelo Treino - início">
+      <img src="icons/icon.svg" alt="" width="40" height="40">
+      <span>MARCELO<br><strong>TREINO</strong></span>
+    </a>
+    <div class="top-actions">
+      <span id="net-status" class="pill" role="status">online</span>
+      <span class="pill pill-version" title="Versão do aplicativo">v<span data-app-version>1.0.0</span></span>
+      <button id="logout-btn" class="btn btn-ghost hidden" type="button">Sair</button>
+    </div>
+  </header>
+
+  <main id="app" class="container" tabindex="-1">
+    <!-- ===== Tela de entrada / cadastro ===== -->
+    <section id="view-auth" class="view">
+      <p class="eyebrow">TREINO PERSONALIZADO</p>
+      <h1>Seu treino,<br>suas cargas,<br>seu histórico.</h1>
+      <p class="lead">O personal monta o treino de cada aluno. O aluno registra carga e repetições e marca o treino feito. Cada conta enxerga só os próprios dados.</p>
+      <p id="mode-banner" class="notice hidden"></p>
+
+      <div class="card">
+        <div class="tabs" role="tablist" aria-label="Entrar ou cadastrar">
+          <button id="tab-login" class="tab active" type="button" role="tab" aria-selected="true">Entrar</button>
+          <button id="tab-signup" class="tab" type="button" role="tab" aria-selected="false">Criar conta</button>
+        </div>
+
+        <form id="login-form" class="form" autocomplete="on">
+          <label>E-mail <input name="email" type="email" required autocomplete="email" placeholder="voce@email.com"></label>
+          <label>Senha <input name="password" type="password" required minlength="6" autocomplete="current-password" placeholder="Sua senha"></label>
+          <button class="btn btn-primary btn-block" type="submit">Entrar</button>
+        </form>
+
+        <form id="signup-form" class="form hidden" autocomplete="on">
+          <label>Nome <input name="name" type="text" required autocomplete="name" placeholder="Seu nome"></label>
+          <label>E-mail <input name="email" type="email" required autocomplete="email" placeholder="voce@email.com"></label>
+          <label>Senha <input name="password" type="password" required minlength="6" autocomplete="new-password" placeholder="Mínimo 6 caracteres"></label>
+          <button class="btn btn-primary btn-block" type="submit">Criar minha conta de aluno</button>
+          <p class="muted small">Conta nova entra como aluno. O acesso de personal/admin é liberado manualmente pelo dono do app.</p>
+        </form>
+
+        <div id="demo-box" class="demo-box hidden">
+          <p class="muted small">Modo demonstração local (sem servidor):</p>
+          <div class="row">
+            <button id="demo-student" class="btn btn-ghost" type="button">Entrar como aluno demo</button>
+            <button id="demo-admin" class="btn btn-ghost" type="button">Entrar como personal demo</button>
+          </div>
+        </div>
+        <p id="auth-error" class="error" role="alert"></p>
+      </div>
+    </section>
+
+    <!-- ===== Área do aluno ===== -->
+    <section id="view-student" class="view hidden">
+      <p class="eyebrow">ÁREA DO ALUNO</p>
+      <h2 id="student-hello">Meu treino</h2>
+      <p class="lead">Registre a carga e as repetições de cada exercício. Se estiver sem internet, o registro fica guardado no aparelho e sincroniza quando a conexão voltar.</p>
+      <p id="queue-banner" class="notice hidden"></p>
+      <div id="student-workouts" class="stack"></div>
+      <h3>Histórico recente</h3>
+      <div id="student-history" class="card stack"></div>
+    </section>
+
+    <!-- ===== Área do personal/admin ===== -->
+    <section id="view-admin" class="view hidden">
+      <p class="eyebrow">ÁREA DO PERSONAL</p>
+      <h2>Alunos e treinos</h2>
+      <p class="lead">Escolha um aluno, crie os treinos dele e adicione os exercícios. O aluno vê só o treino dele.</p>
+      <div class="grid-2">
+        <div class="card">
+          <h3>Alunos</h3>
+          <div id="admin-students" class="stack"></div>
+        </div>
+        <div class="card">
+          <h3 id="admin-selected-title">Nenhum aluno selecionado</h3>
+          <form id="workout-form" class="form">
+            <label>Título do treino <input name="title" required placeholder="Ex.: Treino A - Quadríceps"></label>
+            <label>Dia / ordem <input name="day_label" placeholder="Ex.: A"></label>
+            <button class="btn btn-primary" type="submit">Criar treino para o aluno</button>
+          </form>
+          <div id="admin-workouts" class="stack"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== Privacidade (também em privacidade.html) ===== -->
+    <section id="view-privacy" class="view hidden">
+      <p class="eyebrow">PRIVACIDADE</p>
+      <h2>Política de privacidade</h2>
+      <div class="card prose">
+        <p><strong>Quais dados guardamos:</strong> nome, e-mail, treinos montados pelo personal e registros que o aluno faz (carga, repetições, treinos concluídos e datas).</p>
+        <p><strong>Para quê:</strong> somente para mostrar o treino de cada aluno, guardar o histórico dele e permitir que o personal acompanhe a evolução.</p>
+        <p><strong>Quem vê:</strong> o aluno vê apenas os próprios dados. O personal/admin vê os dados dos alunos para montar e acompanhar os treinos. Não vendemos dados e não usamos os dados para publicidade.</p>
+        <p><strong>Segurança:</strong> senhas ficam no serviço de autenticação (nunca em texto puro no app) e o banco usa regras de acesso por usuário (Row Level Security).</p>
+        <p><strong>Seus direitos:</strong> você pode pedir acesso, correção ou exclusão dos seus dados. Para excluir a conta e os dados, use a página <a href="#/excluir-conta">Excluir minha conta</a>.</p>
+        <p class="muted small">Última atualização: versão <span data-app-version>1.0.0</span>. Antes da publicação, o dono do app deve preencher um e-mail de contato nesta página.</p>
+      </div>
+    </section>
+
+    <!-- ===== Exclusão de conta (também em excluir-conta.html) ===== -->
+    <section id="view-delete" class="view hidden">
+      <p class="eyebrow">SUA CONTA</p>
+      <h2>Excluir minha conta</h2>
+      <div class="card prose">
+        <p>A exclusão apaga sua conta, seus treinos e seu histórico de cargas. <strong>Não tem como desfazer.</strong></p>
+        <p id="delete-need-login" class="notice hidden">Entre na sua conta primeiro para excluir. Se não conseguir entrar, fale com o personal responsável pelo app.</p>
+        <form id="delete-form" class="form">
+          <label>Digite <strong>EXCLUIR</strong> para confirmar
+            <input name="confirm" required autocomplete="off" placeholder="EXCLUIR">
+          </label>
+          <button class="btn btn-danger btn-block" type="submit">Excluir minha conta e meus dados</button>
+        </form>
+        <p id="delete-error" class="error" role="alert"></p>
+      </div>
+    </section>
+  </main>
+
+  <!-- ===== Rodapé ===== -->
+  <footer class="footer">
+    <nav aria-label="Links obrigatórios">
+      <a href="#/privacidade">Política de privacidade</a>
+      <a href="privacidade.html">Privacidade (link público)</a>
+      <a href="#/excluir-conta">Excluir conta</a>
+      <a href="excluir-conta.html">Exclusão de conta (link público)</a>
+    </nav>
+    <p class="muted small">Marcelo Treino · versão <span data-app-version>1.0.0</span> · No iPhone: Compartilhar → Adicionar à Tela de Início.</p>
+  </footer>
+
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <script src="js/config.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js" defer></script>
+  <script src="js/app.js" defer></script>
+</body>
+</html>

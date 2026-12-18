@@ -1,0 +1,563 @@
+"use strict";
+/* =====================================================================
+   Marcelo Treino — lógica do aplicativo
+   Seções: 1 constantes/estado · 2 utilidades · 3 camada de dados
+   (Supabase ou demonstração local) · 4 fila offline · 5 telas
+   (aluno/admin) · 6 autenticação/exclusão · 7 versão/PWA/início
+   ===================================================================== */
+
+/* ===== 1. Constantes e estado ===== */
+const APP_VERSION = "1.0.0";
+const QUEUE_KEY = "mt_offline_queue_v1";
+const DEMO_KEY = "mt_demo_db_v1";
+const DEMO_SESSION_KEY = "mt_demo_session_v1";
+const cfg = window.APP_CONFIG || {};
+const SUPABASE_READY = Boolean(cfg.supabaseUrl && cfg.supabaseAnonKey);
+let sb = null;                 // cliente Supabase (quando configurado)
+let currentUser = null;        // {id, email, name, role}
+let selectedStudentId = null;  // aluno selecionado na área do personal
+let studentCache = { workouts: [], exercises: [], logs: [], completions: [] };
+
+const $ = (sel) => document.querySelector(sel);
+const $$ = (sel) => [...document.querySelectorAll(sel)];
+
+/* ===== 2. Utilidades ===== */
+const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) =>
+  ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const uid = () => (crypto.randomUUID ? crypto.randomUUID()
+  : "id-" + Date.now() + "-" + Math.random().toString(16).slice(2));
+const fmtDate = (iso) => new Date(iso).toLocaleString("pt-BR",
+  { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+
+function toast(msg) {
+  const el = $("#toast");
+  el.textContent = msg;
+  el.classList.remove("hidden");
+  setTimeout(() => el.classList.add("hidden"), 3200);
+}
+function showView(name) {
+  ["auth", "student", "admin", "privacy", "delete"].forEach((v) =>
+    $("#view-" + v).classList.toggle("hidden", v !== name));
+  $("#logout-btn").classList.toggle("hidden", !currentUser);
+  $("#delete-need-login").classList.toggle("hidden", Boolean(currentUser));
+}
+
+/* ===== 3. Camada de dados =====
+   Mesma interface para os dois modos:
+   - Supabase: dados reais na nuvem, separados por RLS no banco.
+   - Demonstração local: só neste aparelho, para testar as telas
+     antes da publicação. Nunca é usado quando o Supabase está ligado. */
+async function sha256(text) {
+  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+function demoDb() {
+  let db = JSON.parse(localStorage.getItem(DEMO_KEY) || "null");
+  if (!db) {
+    db = { users: [], workouts: [], exercises: [], logs: [], completions: [] };
+    localStorage.setItem(DEMO_KEY, JSON.stringify(db));
+  }
+  return db;
+}
+const saveDemoDb = (db) => localStorage.setItem(DEMO_KEY, JSON.stringify(db));
+
+async function demoSeed() {
+  const db = demoDb();
+  if (db.users.length) return;
+  const admin = { id: uid(), name: "Marcelo (personal demo)", email: "personal@demo.local",
+    pass: await sha256("demo1234"), role: "admin" };
+  const aluno = { id: uid(), name: "Aluno Demo", email: "aluno@demo.local",
+    pass: await sha256("demo1234"), role: "student" };
+  const w = { id: uid(), student_id: aluno.id, title: "Treino A - Quadríceps", day_label: "A" };
+  db.users.push(admin, aluno);
+  db.workouts.push(w);
+  db.exercises.push(
+    { id: uid(), workout_id: w.id, name: "Agachamento Smith", sets_reps: "20, 15, 12, 10", method: "Pirâmide progressão", sort_order: 1 },
+    { id: uid(), workout_id: w.id, name: "Leg Press 45", sets_reps: "4x10-12", method: "", sort_order: 2 },
+    { id: uid(), workout_id: w.id, name: "Cadeira Extensora", sets_reps: "3x25-30", method: "", sort_order: 3 });
+  saveDemoDb(db);
+}
+
+const Data = {
+  /* --- sessão / perfil --- */
+  async signUp(name, email, password) {
+    if (SUPABASE_READY) {
+      const { error } = await sb.auth.signUp({ email, password,
+        options: { data: { name } } });
+      if (error) throw error;
+      return "Conta criada. Se o e-mail pedir confirmação, confirme e depois entre.";
+    }
+    const db = demoDb();
+    if (db.users.some((u) => u.email === email)) throw new Error("Este e-mail já tem conta.");
+    const user = { id: uid(), name, email, pass: await sha256(password), role: "student" };
+    db.users.push(user); saveDemoDb(db);
+    localStorage.setItem(DEMO_SESSION_KEY, user.id);
+    return null;
+  },
+  async signIn(email, password) {
+    if (SUPABASE_READY) {
+      const { error } = await sb.auth.signInWithPassword({ email, password });
+      if (error) throw error;
+      return;
+    }
+    const db = demoDb();
+    const user = db.users.find((u) => u.email === email);
+    if (!user || user.pass !== await sha256(password))
+      throw new Error("E-mail ou senha incorretos.");
+    localStorage.setItem(DEMO_SESSION_KEY, user.id);
+  },
+  async signOut() {
+    if (SUPABASE_READY) await sb.auth.signOut();
+    localStorage.removeItem(DEMO_SESSION_KEY);
+    currentUser = null;
+  },
+  async loadCurrentUser() {
+    if (SUPABASE_READY) {
+      const { data: { user } } = await sb.auth.getUser();
+      if (!user) return null;
+      const { data: profile, error } = await sb.from("profiles")
+        .select("id,name,email,role").eq("id", user.id).single();
+      if (error) throw error;
+      return profile;
+    }
+    const id = localStorage.getItem(DEMO_SESSION_KEY);
+    const user = demoDb().users.find((u) => u.id === id);
+    return user ? { id: user.id, name: user.name, email: user.email, role: user.role } : null;
+  },
+  async deleteMyAccount() {
+    if (SUPABASE_READY) {
+      const { error } = await sb.rpc("delete_my_account");
+      if (error) throw error;
+      await sb.auth.signOut();
+      return;
+    }
+    const db = demoDb();
+    const myWorkouts = db.workouts.filter((w) => w.student_id === currentUser.id).map((w) => w.id);
+    db.users = db.users.filter((u) => u.id !== currentUser.id);
+    db.workouts = db.workouts.filter((w) => w.student_id !== currentUser.id);
+    db.exercises = db.exercises.filter((e) => !myWorkouts.includes(e.workout_id));
+    db.logs = db.logs.filter((l) => l.student_id !== currentUser.id);
+    db.completions = db.completions.filter((c) => c.student_id !== currentUser.id);
+    saveDemoDb(db);
+    localStorage.removeItem(DEMO_SESSION_KEY);
+  },
+
+  /* --- leitura --- */
+  async listStudents() {
+    if (SUPABASE_READY) {
+      const { data, error } = await sb.from("profiles")
+        .select("id,name,email,role").eq("role", "student").order("name");
+      if (error) throw error;
+      return data;
+    }
+    return demoDb().users.filter((u) => u.role === "student");
+  },
+  async loadStudentData(studentId) {
+    if (SUPABASE_READY) {
+      const [w, l, c] = await Promise.all([
+        sb.from("workouts").select("*").eq("student_id", studentId).order("created_at"),
+        sb.from("workout_logs").select("*").eq("student_id", studentId)
+          .order("created_at", { ascending: false }).limit(50),
+        sb.from("workout_completions").select("*").eq("student_id", studentId)
+          .order("completed_at", { ascending: false }).limit(50)]);
+      for (const r of [w, l, c]) if (r.error) throw r.error;
+      let exercises = [];
+      if (w.data.length) {
+        const ex = await sb.from("exercises").select("*")
+          .in("workout_id", w.data.map((x) => x.id)).order("sort_order");
+        if (ex.error) throw ex.error;
+        exercises = ex.data;
+      }
+      return { workouts: w.data, exercises, logs: l.data, completions: c.data };
+    }
+    const db = demoDb();
+    const workouts = db.workouts.filter((x) => x.student_id === studentId);
+    return {
+      workouts,
+      exercises: db.exercises.filter((e) => workouts.some((w) => w.id === e.workout_id))
+        .sort((a, b) => a.sort_order - b.sort_order),
+      logs: db.logs.filter((l) => l.student_id === studentId)
+        .sort((a, b) => b.created_at.localeCompare(a.created_at)),
+      completions: db.completions.filter((c) => c.student_id === studentId)
+        .sort((a, b) => b.completed_at.localeCompare(a.completed_at))
+    };
+  },
+
+  /* --- escrita do personal --- */
+  async createWorkout(studentId, title, dayLabel) {
+    const row = { student_id: studentId, title, day_label: dayLabel || null,
+      created_by: currentUser.id };
+    if (SUPABASE_READY) {
+      const { error } = await sb.from("workouts").insert(row);
+      if (error) throw error;
+    } else {
+      const db = demoDb(); db.workouts.push({ id: uid(), ...row }); saveDemoDb(db);
+    }
+  },
+  async deleteWorkout(workoutId) {
+    if (SUPABASE_READY) {
+      const { error } = await sb.from("workouts").delete().eq("id", workoutId);
+      if (error) throw error;
+    } else {
+      const db = demoDb();
+      db.workouts = db.workouts.filter((w) => w.id !== workoutId);
+      db.exercises = db.exercises.filter((e) => e.workout_id !== workoutId);
+      saveDemoDb(db);
+    }
+  },
+  async createExercise(workoutId, name, setsReps, method, sortOrder) {
+    const row = { workout_id: workoutId, name, sets_reps: setsReps,
+      method: method || null, sort_order: sortOrder };
+    if (SUPABASE_READY) {
+      const { error } = await sb.from("exercises").insert(row);
+      if (error) throw error;
+    } else {
+      const db = demoDb(); db.exercises.push({ id: uid(), ...row }); saveDemoDb(db);
+    }
+  },
+  async updateExercise(exerciseId, fields) {
+    if (SUPABASE_READY) {
+      const { error } = await sb.from("exercises").update(fields).eq("id", exerciseId);
+      if (error) throw error;
+    } else {
+      const db = demoDb();
+      Object.assign(db.exercises.find((e) => e.id === exerciseId), fields);
+      saveDemoDb(db);
+    }
+  },
+  async deleteExercise(exerciseId) {
+    if (SUPABASE_READY) {
+      const { error } = await sb.from("exercises").delete().eq("id", exerciseId);
+      if (error) throw error;
+    } else {
+      const db = demoDb();
+      db.exercises = db.exercises.filter((e) => e.id !== exerciseId);
+      saveDemoDb(db);
+    }
+  },
+
+  /* --- escrita do aluno (passa pela fila offline) --- */
+  async insertLog(log) {
+    if (SUPABASE_READY) {
+      const { error } = await sb.from("workout_logs")
+        .upsert(log, { onConflict: "client_id", ignoreDuplicates: true });
+      if (error) throw error;
+    } else {
+      const db = demoDb();
+      if (!db.logs.some((l) => l.client_id === log.client_id)) db.logs.push(log);
+      saveDemoDb(db);
+    }
+  },
+  async insertCompletion(completion) {
+    if (SUPABASE_READY) {
+      const { error } = await sb.from("workout_completions")
+        .upsert(completion, { onConflict: "client_id", ignoreDuplicates: true });
+      if (error) throw error;
+    } else {
+      const db = demoDb();
+      if (!db.completions.some((c) => c.client_id === completion.client_id))
+        db.completions.push(completion);
+      saveDemoDb(db);
+    }
+  }
+};
+
+/* ===== 4. Fila offline =====
+   Registro feito sem internet fica no aparelho e é enviado quando a
+   conexão volta. client_id único evita duplicar no reenvio. */
+const Queue = {
+  read: () => JSON.parse(localStorage.getItem(QUEUE_KEY) || "[]"),
+  write: (items) => localStorage.setItem(QUEUE_KEY, JSON.stringify(items)),
+  add(item) { const q = Queue.read(); q.push(item); Queue.write(q); Queue.renderBanner(); },
+  async flush() {
+    if (!navigator.onLine) return;
+    let items = Queue.read();
+    const remaining = [];
+    for (const item of items) {
+      try {
+        if (item.type === "log") await Data.insertLog(item.payload);
+        else await Data.insertCompletion(item.payload);
+      } catch { remaining.push(item); }
+    }
+    Queue.write(remaining);
+    Queue.renderBanner();
+    if (items.length && !remaining.length) toast("Registros sincronizados.");
+  },
+  renderBanner() {
+    const n = Queue.read().length;
+    const el = $("#queue-banner");
+    el.classList.toggle("hidden", n === 0);
+    el.textContent = n ? `${n} registro(s) aguardando internet para sincronizar.` : "";
+  }
+};
+async function saveStudentRecord(type, payload) {
+  if (!navigator.onLine) { Queue.add({ type, payload }); toast("Sem internet: registro guardado no aparelho."); return; }
+  try {
+    if (type === "log") await Data.insertLog(payload);
+    else await Data.insertCompletion(payload);
+    toast("Registro salvo.");
+  } catch {
+    Queue.add({ type, payload });
+    toast("Não deu para enviar agora: registro guardado para sincronizar.");
+  }
+}
+
+/* ===== 5. Telas ===== */
+function exerciseName(id) {
+  return studentCache.exercises.find((e) => e.id === id)?.name || "Exercício";
+}
+async function renderStudent() {
+  $("#student-hello").textContent = `Meu treino, ${currentUser.name.split(" ")[0]}`;
+  studentCache = await Data.loadStudentData(currentUser.id);
+  const box = $("#student-workouts");
+  if (!studentCache.workouts.length) {
+    box.innerHTML = `<div class="card"><p>Seu personal ainda não montou seu treino aqui. Assim que ele montar, aparece nesta tela.</p></div>`;
+  } else {
+    box.innerHTML = studentCache.workouts.map((w) => {
+      const exercises = studentCache.exercises.filter((e) => e.workout_id === w.id);
+      return `<article class="workout-card">
+        <div class="exercise-head"><h3>${esc(w.title)}</h3>
+        ${w.day_label ? `<span class="badge">${esc(w.day_label)}</span>` : ""}</div>
+        ${exercises.map((e) => `<div class="exercise">
+          <div class="exercise-head"><strong>${esc(e.name)}</strong>
+            <span class="badge">${esc(e.sets_reps)}</span></div>
+          ${e.method ? `<p class="muted small">${esc(e.method)}</p>` : ""}
+          <form class="log-form log-grid" data-workout="${w.id}" data-exercise="${e.id}">
+            <label>Carga (kg)<input name="load_kg" type="number" step="0.5" min="0" inputmode="decimal" placeholder="Ex.: 40"></label>
+            <label>Repetições<input name="reps_done" type="number" min="0" inputmode="numeric" placeholder="Ex.: 10"></label>
+            <button class="btn btn-primary" type="submit">Registrar</button>
+          </form>
+        </div>`).join("") || `<p class="muted">Sem exercícios neste treino ainda.</p>`}
+        <button class="btn btn-primary btn-block done-btn" data-workout="${w.id}" type="button">Marcar treino como feito</button>
+      </article>`;
+    }).join("");
+  }
+  const history = [
+    ...studentCache.logs.map((l) => ({ when: l.created_at,
+      text: `${exerciseName(l.exercise_id)} — ${l.load_kg ?? "-"} kg x ${l.reps_done ?? "-"} reps` })),
+    ...studentCache.completions.map((c) => ({ when: c.completed_at, text: "Treino concluído ✔" }))
+  ].sort((a, b) => b.when.localeCompare(a.when)).slice(0, 20);
+  $("#student-history").innerHTML = history.length
+    ? history.map((h) => `<div class="history-item"><span>${esc(h.text)}</span><span class="muted small">${fmtDate(h.when)}</span></div>`).join("")
+    : `<p class="muted">Nenhum registro ainda. Seu histórico aparece aqui.</p>`;
+
+  $$(".log-form").forEach((form) => form.addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    const fd = new FormData(form);
+    await saveStudentRecord("log", {
+      id: uid(), client_id: uid(), student_id: currentUser.id,
+      workout_id: form.dataset.workout, exercise_id: form.dataset.exercise,
+      load_kg: fd.get("load_kg") === "" ? null : Number(fd.get("load_kg")),
+      reps_done: fd.get("reps_done") === "" ? null : Number(fd.get("reps_done")),
+      created_at: new Date().toISOString()
+    });
+    form.reset();
+    if (navigator.onLine) renderStudent();
+  }));
+  $$(".done-btn").forEach((btn) => btn.addEventListener("click", async () => {
+    await saveStudentRecord("completion", {
+      id: uid(), client_id: uid(), student_id: currentUser.id,
+      workout_id: btn.dataset.workout, completed_at: new Date().toISOString()
+    });
+    if (navigator.onLine) renderStudent();
+  }));
+  Queue.renderBanner();
+}
+
+async function renderAdmin() {
+  const students = await Data.listStudents();
+  $("#admin-students").innerHTML = students.length
+    ? students.map((s) => `<button type="button" class="btn student-btn ${s.id === selectedStudentId ? "active" : ""}" data-student="${s.id}">${esc(s.name)}<br><span class="muted small">${esc(s.email)}</span></button>`).join("")
+    : `<p class="muted">Nenhum aluno cadastrado ainda. Peça para o aluno criar a conta no app.</p>`;
+  $$("[data-student]").forEach((btn) => btn.addEventListener("click", () => {
+    selectedStudentId = btn.dataset.student;
+    renderAdmin();
+  }));
+  const selected = students.find((s) => s.id === selectedStudentId);
+  $("#admin-selected-title").textContent = selected
+    ? `Treinos de ${selected.name}` : "Nenhum aluno selecionado";
+  const box = $("#admin-workouts");
+  if (!selected) { box.innerHTML = `<p class="muted">Selecione um aluno para ver e montar os treinos dele.</p>`; return; }
+  const data = await Data.loadStudentData(selected.id);
+  box.innerHTML = data.workouts.map((w) => {
+    const exercises = data.exercises.filter((e) => e.workout_id === w.id);
+    return `<article class="workout-card">
+      <div class="exercise-head"><strong>${esc(w.title)}</strong>
+        <button class="btn btn-ghost btn-small delete-workout" data-id="${w.id}" type="button">Excluir treino</button></div>
+      ${exercises.map((e) => `<div class="exercise">
+        <div class="exercise-head"><span>${esc(e.name)} <span class="muted small">${esc(e.sets_reps)}${e.method ? " · " + esc(e.method) : ""}</span></span>
+        <span class="row">
+          <button class="btn btn-ghost btn-small edit-exercise" data-id="${e.id}" type="button">Editar</button>
+          <button class="btn btn-ghost btn-small delete-exercise" data-id="${e.id}" type="button">Excluir</button>
+        </span></div>
+      </div>`).join("")}
+      <form class="form exercise-form" data-workout="${w.id}">
+        <label>Exercício <input name="name" required placeholder="Ex.: Supino reto com barra"></label>
+        <div class="row">
+          <label style="flex:1">Séries x reps <input name="sets_reps" required placeholder="Ex.: 3x10-12"></label>
+          <label style="flex:1">Método <input name="method" placeholder="Ex.: drop-set na última"></label>
+        </div>
+        <button class="btn" type="submit">Adicionar exercício</button>
+      </form>
+    </article>`;
+  }).join("") || `<p class="muted">Este aluno ainda não tem treino. Crie o primeiro acima.</p>`;
+
+  $$(".exercise-form").forEach((form) => form.addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    const fd = new FormData(form);
+    const count = data.exercises.filter((e) => e.workout_id === form.dataset.workout).length;
+    await Data.createExercise(form.dataset.workout, fd.get("name").trim(),
+      fd.get("sets_reps").trim(), fd.get("method").trim(), count + 1);
+    toast("Exercício adicionado.");
+    renderAdmin();
+  }));
+  $$(".delete-workout").forEach((b) => b.addEventListener("click", async () => {
+    if (confirm("Excluir este treino e os exercícios dele?")) { await Data.deleteWorkout(b.dataset.id); renderAdmin(); }
+  }));
+  $$(".delete-exercise").forEach((b) => b.addEventListener("click", async () => {
+    if (confirm("Excluir este exercício?")) { await Data.deleteExercise(b.dataset.id); renderAdmin(); }
+  }));
+  $$(".edit-exercise").forEach((b) => b.addEventListener("click", async () => {
+    const e = data.exercises.find((x) => x.id === b.dataset.id);
+    const name = prompt("Nome do exercício:", e.name); if (!name) return;
+    const sets = prompt("Séries x repetições:", e.sets_reps); if (!sets) return;
+    const method = prompt("Método (pode deixar vazio):", e.method || "");
+    await Data.updateExercise(e.id, { name, sets_reps: sets, method: method || null });
+    toast("Exercício atualizado.");
+    renderAdmin();
+  }));
+}
+
+/* ===== 6. Autenticação, rotas e exclusão ===== */
+async function refreshSession() {
+  currentUser = await Data.loadCurrentUser();
+  route();
+}
+function route() {
+  const hash = location.hash || "#/inicio";
+  if (hash.startsWith("#/privacidade")) return showView("privacy");
+  if (hash.startsWith("#/excluir-conta")) return showView("delete");
+  if (!currentUser) return showView("auth");
+  if (currentUser.role === "admin") { showView("admin"); renderAdmin().catch(showError); }
+  else { showView("student"); renderStudent().catch(showError); }
+}
+function showError(err) {
+  console.error(err);
+  toast("Algo não deu certo: " + (err.message || err));
+}
+function bindAuth() {
+  const setTab = (login) => {
+    $("#tab-login").classList.toggle("active", login);
+    $("#tab-signup").classList.toggle("active", !login);
+    $("#login-form").classList.toggle("hidden", !login);
+    $("#signup-form").classList.toggle("hidden", login);
+    $("#auth-error").textContent = "";
+  };
+  $("#tab-login").addEventListener("click", () => setTab(true));
+  $("#tab-signup").addEventListener("click", () => setTab(false));
+  $("#login-form").addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    const fd = new FormData(ev.target);
+    try {
+      await Data.signIn(fd.get("email").trim().toLowerCase(), fd.get("password"));
+      await refreshSession();
+      await Queue.flush();
+    } catch (err) { $("#auth-error").textContent = err.message || String(err); }
+  });
+  $("#signup-form").addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    const fd = new FormData(ev.target);
+    try {
+      const msg = await Data.signUp(fd.get("name").trim(),
+        fd.get("email").trim().toLowerCase(), fd.get("password"));
+      if (msg) toast(msg);
+      await refreshSession();
+    } catch (err) { $("#auth-error").textContent = err.message || String(err); }
+  });
+  $("#demo-student").addEventListener("click", async () => {
+    await Data.signIn("aluno@demo.local", "demo1234"); refreshSession();
+  });
+  $("#demo-admin").addEventListener("click", async () => {
+    await Data.signIn("personal@demo.local", "demo1234"); refreshSession();
+  });
+  $("#logout-btn").addEventListener("click", async () => {
+    await Data.signOut(); location.hash = "#/inicio"; route();
+  });
+  $("#workout-form").addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    if (!selectedStudentId) return toast("Selecione um aluno primeiro.");
+    const fd = new FormData(ev.target);
+    await Data.createWorkout(selectedStudentId, fd.get("title").trim(), fd.get("day_label").trim());
+    ev.target.reset(); toast("Treino criado."); renderAdmin();
+  });
+  $("#delete-form").addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    const fd = new FormData(ev.target);
+    if (!currentUser) return $("#delete-error").textContent = "Entre na sua conta primeiro.";
+    if (fd.get("confirm").trim() !== "EXCLUIR")
+      return $("#delete-error").textContent = "Digite EXCLUIR para confirmar.";
+    if (!confirm("Excluir sua conta e todos os seus dados? Não tem como desfazer.")) return;
+    try {
+      await Data.deleteMyAccount();
+      currentUser = null;
+      toast("Conta excluída.");
+      location.hash = "#/inicio"; route();
+    } catch (err) { $("#delete-error").textContent = err.message || String(err); }
+  });
+}
+
+/* ===== 7. Versão, PWA e início ===== */
+async function checkVersion() {
+  $$("[data-app-version]").forEach((el) => el.textContent = APP_VERSION);
+  try {
+    const res = await fetch("version.json", { cache: "no-store" });
+    if (!res.ok) return;
+    const remote = await res.json();
+    if (remote.version && remote.version !== APP_VERSION) {
+      toast(`Nova versão ${remote.version} disponível. Atualizando...`);
+      if ("serviceWorker" in navigator) {
+        const reg = await navigator.serviceWorker.getRegistration();
+        if (reg) await reg.update();
+      }
+      setTimeout(() => location.reload(), 1500);
+    }
+  } catch { /* offline: segue com a versão guardada no aparelho */ }
+}
+function bindNetwork() {
+  const update = () => {
+    $("#net-status").textContent = navigator.onLine ? "online" : "sem internet";
+    if (navigator.onLine) Queue.flush().then(() => { if (currentUser?.role === "student") renderStudent().catch(() => {}); });
+  };
+  addEventListener("online", update);
+  addEventListener("offline", update);
+  update();
+}
+async function init() {
+  bindAuth();
+  bindNetwork();
+  addEventListener("hashchange", route);
+  if (SUPABASE_READY) {
+    // A biblioteca do Supabase carrega com defer; espera ela ficar pronta.
+    for (let i = 0; i < 50 && !window.supabase; i++)
+      await new Promise((r) => setTimeout(r, 100));
+    if (!window.supabase) {
+      $("#mode-banner").textContent = "Não foi possível carregar a conexão com o servidor. Confira a internet e recarregue.";
+      $("#mode-banner").classList.remove("hidden");
+    } else {
+      sb = window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseAnonKey);
+      sb.auth.onAuthStateChange(() => refreshSession().catch(showError));
+    }
+  } else {
+    await demoSeed();
+    $("#demo-box").classList.remove("hidden");
+    const banner = $("#mode-banner");
+    banner.textContent = "Modo demonstração local: os dados ficam só neste aparelho. Na publicação, o app passa a usar contas reais na nuvem.";
+    banner.classList.remove("hidden");
+  }
+  if ("serviceWorker" in navigator)
+    navigator.serviceWorker.register("sw.js").catch(() => {});
+  await checkVersion();
+  await refreshSession();
+  await Queue.flush();
+}
+document.addEventListener("DOMContentLoaded", () => init().catch(showError));

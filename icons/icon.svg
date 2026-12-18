@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Marcelo Treino">
+  <title>Marcelo Treino</title>
+  <!-- Fundo escuro em tela cheia: funciona como ícone comum e maskable. -->
+  <rect width="512" height="512" fill="#0b0f0a"/>
+  <!-- Halter verde dentro da área segura central do ícone maskable. -->
+  <g fill="#a3e635">
+    <rect x="142" y="238" width="228" height="36" rx="18"/>
+    <rect x="104" y="190" width="38" height="132" rx="14"/>
+    <rect x="146" y="164" width="42" height="184" rx="16"/>
+    <rect x="324" y="164" width="42" height="184" rx="16"/>
+    <rect x="370" y="190" width="38" height="132" rx="14"/>
+  </g>
+  <!-- Recortes escuros para dar leitura às anilhas em tamanhos pequenos. -->
+  <g fill="#0b0f0a">
+    <rect x="160" y="190" width="14" height="132" rx="7"/>
+    <rect x="338" y="190" width="14" height="132" rx="7"/>
+  </g>
+</svg>
