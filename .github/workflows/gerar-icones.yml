@@ -1,0 +1,45 @@
+# Gera os icones PNG do PWA a partir do SVG e commita no repositorio.
+# Necessario porque o Chrome Android exige PNG 192/512/maskable para
+# oferecer "Instalar aplicativo", e o envio manual e so texto UTF-8.
+name: Gerar icones PNG do PWA
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "icons/icon.svg"
+      - "scripts/gerar_icones.py"
+      - ".github/workflows/gerar-icones.yml"
+  workflow_dispatch:
+
+# So precisa escrever no proprio repositorio (commit dos PNGs).
+permissions:
+  contents: write
+
+concurrency:
+  group: gerar-icones
+  cancel-in-progress: false
+
+jobs:
+  icones:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Instalar conversor SVG -> PNG
+        run: pip install cairosvg
+      - name: Gerar PNGs
+        run: python3 scripts/gerar_icones.py
+      - name: Commitar PNGs se mudaram
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add icons/icon-192.png icons/icon-512.png icons/icon-maskable-512.png icons/apple-touch-icon.png
+          if git diff --cached --quiet; then
+            echo "Icones ja atualizados, nada a commitar."
+          else
+            git commit -m "Gera icones PNG do PWA a partir do SVG"
+            git push
+          fi
