@@ -3,6 +3,21 @@
 Toda mudança publicada ganha uma entrada aqui, com número de versão novo.
 O mesmo número vai em `version.json`, no rodapé do app e no `sw.js`.
 
+## 1.1.0 — 2026-12-18
+- Etapa 3 (PWA instalável): manifest com ícones PNG 192/512/maskable
+  (exigência do Chrome Android), gerados a partir de `icons/icon.svg`
+  pelo workflow `.github/workflows/gerar-icones.yml` no GitHub, já que
+  o envio manual de código é somente texto UTF-8.
+- Caixa "Instalar o aplicativo" dentro do app: botão real via
+  `beforeinstallprompt` no Android/Chrome e orientação manual no
+  iPhone (Compartilhar → Adicionar à Tela de Início) e no Android
+  sem prompt (menu ⋮ → Instalar aplicativo). Some quando já instalado.
+- `apple-touch-icon` PNG 180 para o ícone no iPhone.
+- Offline de verdade: biblioteca do Supabase (CDN) no cache do
+  service worker, último perfil e último treino do aluno guardados
+  no aparelho para abrir sem internet; registros novos seguem pela
+  fila offline e sincronizam quando a conexão volta.
+
 ## 1.0.2 — 2026-12-18
 - Correção do erro de login "Cannot coerce the result to a single
   JSON object": conta autenticada sem linha em `profiles` agora cria

@@ -21,6 +21,7 @@ class TestEstrutura(unittest.TestCase):
             "css/styles.css", "js/config.js", "js/app.js",
             "manifest.webmanifest", "sw.js", "version.json", "icons/icon.svg",
             "changelog.md", "README.md", ".env.example",
+            ".github/workflows/gerar-icones.yml", "scripts/gerar_icones.py",
             "supabase/schema.sql", "scripts/teste-duas-contas.md",
         ]:
             self.assertTrue((ROOT / rel).is_file(), f"faltando: {rel}")
@@ -56,36 +57,60 @@ class TestPwa(unittest.TestCase):
         manifest = json.loads(read("manifest.webmanifest"))
         self.assertEqual(manifest["display"], "standalone")
         self.assertTrue(manifest["name"])
-        sizes = {icon["sizes"] for icon in manifest["icons"]}
-        self.assertIn("192x192", sizes)
-        self.assertIn("512x512", sizes)
-        purposes = {icon.get("purpose") for icon in manifest["icons"]}
-        self.assertIn("maskable", purposes)
-        # Um único SVG escalável atende aos tamanhos declarados,
-        # para o repositório conter somente arquivos de texto UTF-8.
-        for icon in manifest["icons"]:
-            self.assertEqual(icon["src"], "icons/icon.svg")
-            self.assertEqual(icon["type"], "image/svg+xml")
+        self.assertTrue(manifest["start_url"])
+        self.assertTrue(manifest["scope"])
+        # Chrome Android exige PNG 192 + 512 (e maskable p/ adaptativo);
+        # SVG sozinho nao dispara a oferta de instalacao.
+        pngs = {(i["sizes"], i.get("purpose")): i for i in manifest["icons"]
+                if i["type"] == "image/png"}
+        self.assertEqual(pngs[("192x192", "any")]["src"], "icons/icon-192.png")
+        self.assertEqual(pngs[("512x512", "any")]["src"], "icons/icon-512.png")
+        self.assertEqual(pngs[("512x512", "maskable")]["src"],
+                         "icons/icon-maskable-512.png")
 
-    def test_icone_svg_valido_e_sem_png(self):
+    def test_icone_svg_valido_e_workflow_gera_pngs(self):
         svg = read("icons/icon.svg")
         root = ET.fromstring(svg)
         self.assertTrue(root.tag.endswith("svg"))
         self.assertEqual(root.attrib.get("viewBox"), "0 0 512 512")
         self.assertIn("#a3e635", svg)  # halter verde
         self.assertIn("#0b0f0a", svg)  # fundo preto
-        self.assertEqual(list((ROOT / "icons").glob("*.png")), [])
-        for rel in ["index.html", "privacidade.html", "excluir-conta.html",
-                    "manifest.webmanifest", "sw.js"]:
-            content = read(rel)
-            self.assertIn("icons/icon.svg", content, rel)
-            self.assertNotIn(".png", content, rel)
+        # PNGs nao vao no push manual (so texto UTF-8): quem gera e
+        # commita e o workflow, a partir do SVG.
+        workflow = read(".github/workflows/gerar-icones.yml")
+        for marker in ["contents: write", "cairosvg", "gerar_icones.py",
+                       "icons/icon.svg", "workflow_dispatch"]:
+            self.assertIn(marker, workflow)
+        script = read("scripts/gerar_icones.py")
+        for nome in ["icon-192.png", "icon-512.png",
+                     "icon-maskable-512.png", "apple-touch-icon.png"]:
+            self.assertIn(nome, script)
+        html = read("index.html")
+        self.assertIn('rel="apple-touch-icon"', html)
+        self.assertIn("icons/apple-touch-icon.png", html)
+
+    def test_botao_instalar_e_orientacao(self):
+        html = read("index.html")
+        for marker in ["install-box", "install-btn", "Instalar aplicativo",
+                       "install-help"]:
+            self.assertIn(marker, html)
+        js = read("js/app.js")
+        for marker in ["beforeinstallprompt", "appinstalled",
+                       "display-mode: standalone", "navigator.standalone",
+                       "Adicionar à Tela de Início", "menu ⋮"]:
+            self.assertIn(marker, js)
 
     def test_service_worker_offline(self):
         sw = read("sw.js")
         for marker in ["caches.open", "skipWaiting", "clients.claim",
-                       "index.html", "version.json"]:
+                       "index.html", "version.json", "icon-192.png",
+                       "icon-maskable-512.png", "apple-touch-icon.png",
+                       "cdn.jsdelivr.net", "Promise.allSettled"]:
             self.assertIn(marker, sw)
+        js = read("js/app.js")
+        # Abrir offline logado: ultimo perfil/treino guardados.
+        for marker in ["PROFILE_CACHE_KEY", "STUDENT_CACHE_KEY", "getSession"]:
+            self.assertIn(marker, js)
 
     def test_fila_offline_no_app(self):
         js = read("js/app.js")

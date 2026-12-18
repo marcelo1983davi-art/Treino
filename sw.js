@@ -1,18 +1,28 @@
 /* ===== Service worker: abre offline e atualiza sozinho =====
    Troque o número da versão a cada publicação: o aparelho baixa os
    arquivos novos e apaga o cache antigo, sem precisar desinstalar. */
-const VERSION = "1.0.2";
+const VERSION = "1.1.0";
 const CACHE = "marcelo-treino-v" + VERSION;
 const CORE_FILES = [
   "./", "./index.html", "./privacidade.html", "./excluir-conta.html",
   "./css/styles.css", "./js/config.js", "./js/app.js",
   "./manifest.webmanifest", "./version.json",
-  "./icons/icon.svg"
+  "./icons/icon.svg", "./icons/icon-192.png", "./icons/icon-512.png",
+  "./icons/icon-maskable-512.png", "./icons/apple-touch-icon.png"
+];
+/* Biblioteca do Supabase (CDN): sem ela no cache, o app não abre
+   de verdade sem internet. Guardada na instalação e no uso. */
+const CDN_FILES = [
+  "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"
 ];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
-    caches.open(CACHE).then((cache) => cache.addAll(CORE_FILES))
+    caches.open(CACHE)
+      /* Um arquivo faltando (ex.: PNG ainda não gerado pelo workflow)
+         não pode derrubar a instalação inteira do service worker. */
+      .then((cache) => Promise.allSettled(
+        [...CORE_FILES, ...CDN_FILES].map((url) => cache.add(url))))
       .then(() => self.skipWaiting())
   );
 });
@@ -27,8 +37,21 @@ self.addEventListener("activate", (event) => {
 
 self.addEventListener("fetch", (event) => {
   const url = new URL(event.request.url);
+  if (event.request.method !== "GET") return;
+  /* Biblioteca do Supabase: cache primeiro, rede como reserva. */
+  if (CDN_FILES.includes(url.href)) {
+    event.respondWith(
+      caches.match(event.request).then((hit) => hit || fetch(event.request)
+        .then((response) => {
+          const copy = response.clone();
+          caches.open(CACHE).then((cache) => cache.put(event.request, copy));
+          return response;
+        }))
+    );
+    return;
+  }
   // Chamadas ao banco/autenticação nunca vão para o cache.
-  if (event.request.method !== "GET" || url.origin !== self.location.origin) return;
+  if (url.origin !== self.location.origin) return;
   // version.json sempre busca a versão mais nova na rede.
   if (url.pathname.endsWith("version.json")) {
     event.respondWith(fetch(event.request).catch(() => caches.match(event.request)));

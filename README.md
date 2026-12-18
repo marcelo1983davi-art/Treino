@@ -4,7 +4,7 @@ App do personal montar o treino de cada aluno; o aluno registra cargas,
 repetições e treinos feitos. Cada conta vê só os próprios dados
 (regras no banco, via Row Level Security).
 
-Versão atual: **1.0.2** (ver `changelog.md` e `version.json`).
+Versão atual: **1.1.0** (ver `changelog.md` e `version.json`).
 
 ## Como está organizado
 
@@ -14,7 +14,8 @@ Versão atual: **1.0.2** (ver `changelog.md` e `version.json`).
 - `css/styles.css` — visual escuro/verde.
 - `js/config.js` — endereço do Supabase + chave pública (anon).
 - `js/app.js` — lógica, em seções comentadas.
-- `manifest.webmanifest`, `sw.js`, `icons/icon.svg` — PWA instalável e
+- `manifest.webmanifest`, `sw.js`, `icons/icon.svg` + PNGs gerados pelo
+  workflow `.github/workflows/gerar-icones.yml` — PWA instalável e
   offline. O ícone é um único SVG em texto (halter verde sobre fundo
   preto), declarado nos tamanhos 192×192, 512×512 e maskable 512×512,
   para o repositório conter somente arquivos de texto UTF-8.
@@ -66,11 +67,8 @@ pare e troque de serviço.
      **Instalar aplicativo** (ou menu ⋮ → Instalar app).
    - No iPhone, Safari → **Compartilhar → Adicionar à Tela de Início**
      (o iPhone não oferece instalação automática; é limitação da Apple).
-     Outra limitação: o iOS pode ignorar SVG em `apple-touch-icon` e
-     mostrar uma miniatura da página ou ícone genérico na tela inicial;
-     o app continua abrindo pelo atalho. Se o ícone personalizado no
-     iPhone virar requisito, será preciso gerar PNGs a partir do SVG
-     numa etapa separada de build/publicação.
+     O ícone do iPhone usa `icons/apple-touch-icon.png` (180px),
+     gerado pelo mesmo workflow dos ícones Android.
    - Teste sem internet: abrir, registrar carga, voltar a internet e
      conferir a sincronização.
 6. **Preencher antes de divulgar**: e-mail de contato na política de

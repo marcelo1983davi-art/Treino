@@ -7,10 +7,12 @@
    ===================================================================== */
 
 /* ===== 1. Constantes e estado ===== */
-const APP_VERSION = "1.0.2";
+const APP_VERSION = "1.1.0";
 const QUEUE_KEY = "mt_offline_queue_v1";
 const DEMO_KEY = "mt_demo_db_v1";
 const DEMO_SESSION_KEY = "mt_demo_session_v1";
+const PROFILE_CACHE_KEY = "mt_profile_cache_v1";
+const STUDENT_CACHE_KEY = "mt_student_cache_v1";
 const cfg = window.APP_CONFIG || {};
 const SUPABASE_READY = Boolean(cfg.supabaseUrl && cfg.supabaseAnonKey);
 let sb = null;                 // cliente Supabase (quando configurado)
@@ -130,17 +132,30 @@ const Data = {
   },
   async signOut() {
     if (SUPABASE_READY) await sb.auth.signOut();
+    localStorage.removeItem(PROFILE_CACHE_KEY);
+    localStorage.removeItem(STUDENT_CACHE_KEY);
     localStorage.removeItem(DEMO_SESSION_KEY);
     currentUser = null;
   },
   async loadCurrentUser() {
     if (SUPABASE_READY) {
-      const { data: { user } } = await sb.auth.getUser();
-      if (!user) return null;
+      let user = null;
+      try {
+        ({ data: { user } } = await sb.auth.getUser());
+      } catch {
+        /* Sem internet: usa a sessao guardada no aparelho e o
+           ultimo perfil conhecido, para o app abrir offline. */
+        const { data: { session } } = await sb.auth.getSession().catch(() => ({ data: {} }));
+        const cached = JSON.parse(localStorage.getItem(PROFILE_CACHE_KEY) || "null");
+        if (session?.user && cached && cached.id === session.user.id) return cached;
+        if (!session?.user) return null;
+        user = session.user;
+      }
+      if (!user) { localStorage.removeItem(PROFILE_CACHE_KEY); return null; }
       const { data: profile, error } = await sb.from("profiles")
         .select("id,name,email,role").eq("id", user.id).maybeSingle();
       if (error) throw new Error(friendlyError(error));
-      if (profile) return profile;
+      if (profile) { localStorage.setItem(PROFILE_CACHE_KEY, JSON.stringify(profile)); return profile; }
       /* Fallback: conta autenticada sem profile (ex.: trigger não rodou).
          Cria o próprio profile de aluno, permitido pela política
          profiles_insert_own_student, e continua o login. */
@@ -214,7 +229,10 @@ const Data = {
         if (ex.error) throw ex.error;
         exercises = ex.data;
       }
-      return { workouts: w.data, exercises, logs: l.data, completions: c.data };
+      const data = { workouts: w.data, exercises, logs: l.data, completions: c.data };
+      if (currentUser && studentId === currentUser.id)
+        localStorage.setItem(STUDENT_CACHE_KEY, JSON.stringify(data));
+      return data;
     }
     const db = demoDb();
     const workouts = db.workouts.filter((x) => x.student_id === studentId);
@@ -354,7 +372,15 @@ function exerciseName(id) {
 }
 async function renderStudent() {
   $("#student-hello").textContent = `Meu treino, ${currentUser.name.split(" ")[0]}`;
-  studentCache = await Data.loadStudentData(currentUser.id);
+  try {
+    studentCache = await Data.loadStudentData(currentUser.id);
+  } catch {
+    /* Offline: mostra o ultimo treino guardado no aparelho;
+       registros novos entram na fila e sincronizam depois. */
+    studentCache = JSON.parse(localStorage.getItem(STUDENT_CACHE_KEY) || "null")
+      || { workouts: [], exercises: [], logs: [], completions: [] };
+    if (!navigator.onLine) toast("Sem internet: mostrando seu treino guardado no aparelho.");
+  }
   const box = $("#student-workouts");
   if (!studentCache.workouts.length) {
     box.innerHTML = `<div class="card"><p>Seu personal ainda não montou seu treino aqui. Assim que ele montar, aparece nesta tela.</p></div>`;
@@ -578,7 +604,53 @@ function bindNetwork() {
   addEventListener("offline", update);
   update();
 }
+/* ===== Instalação do PWA =====
+   Android/Chrome: o navegador avisa com beforeinstallprompt e o
+   botão abre a instalação de verdade. iPhone nao tem esse evento:
+   a orientação é Compartilhar -> Adicionar à Tela de Início. */
+let deferredInstallPrompt = null;
+function isInstalledApp() {
+  return matchMedia("(display-mode: standalone)").matches
+    || navigator.standalone === true;
+}
+function isIos() {
+  return /iphone|ipad|ipod/i.test(navigator.userAgent)
+    || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+}
+function renderInstallBox() {
+  const box = $("#install-box");
+  if (!box) return;
+  if (isInstalledApp()) { box.classList.add("hidden"); return; }
+  box.classList.remove("hidden");
+  $("#install-btn").classList.toggle("hidden", !deferredInstallPrompt);
+  $("#install-help").textContent = deferredInstallPrompt
+    ? "Toque no botão acima e confirme em Instalar."
+    : isIos()
+      ? "No iPhone: toque em Compartilhar (quadrado com seta) e depois em Adicionar à Tela de Início."
+      : "No Android: abra o menu ⋮ do Chrome e toque em Instalar aplicativo ou Adicionar à tela inicial.";
+}
+function bindInstall() {
+  addEventListener("beforeinstallprompt", (ev) => {
+    ev.preventDefault();
+    deferredInstallPrompt = ev;
+    renderInstallBox();
+  });
+  addEventListener("appinstalled", () => {
+    deferredInstallPrompt = null;
+    renderInstallBox();
+    toast("Aplicativo instalado. Procure o ícone na tela inicial.");
+  });
+  $("#install-btn")?.addEventListener("click", async () => {
+    if (!deferredInstallPrompt) return;
+    deferredInstallPrompt.prompt();
+    const choice = await deferredInstallPrompt.userChoice.catch(() => null);
+    if (choice?.outcome === "accepted") deferredInstallPrompt = null;
+    renderInstallBox();
+  });
+  renderInstallBox();
+}
 async function init() {
+  bindInstall();
   bindAuth();
   bindNetwork();
   addEventListener("hashchange", route);

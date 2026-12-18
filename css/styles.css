@@ -65,3 +65,7 @@ input:focus{outline:2px solid var(--green);outline-offset:1px}
 .history-item{display:flex;justify-content:space-between;gap:1rem;border-top:1px solid var(--border);padding:.55rem 0}
 .history-item:first-child{border-top:0}
 .toast{position:fixed;left:50%;bottom:1.2rem;transform:translateX(-50%);background:var(--green);color:var(--green-dark);font-weight:800;padding:.8rem 1.2rem;border-radius:999px;box-shadow:0 10px 30px rgba(0,0,0,.45);z-index:20;max-width:92vw;text-align:center}
+
+/* ===== Instalação do PWA ===== */
+.install-box{border-color:#415c1c}
+.install-box h3{margin-top:0}

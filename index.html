@@ -8,7 +8,11 @@
   <title>Marcelo Treino</title>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" type="image/svg+xml" href="icons/icon.svg">
-  <link rel="apple-touch-icon" type="image/svg+xml" href="icons/icon.svg">
+  <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="M. Treino">
   <link rel="stylesheet" href="css/styles.css">
 </head>
 <body>
@@ -20,7 +24,7 @@
     </a>
     <div class="top-actions">
       <span id="net-status" class="pill" role="status">online</span>
-      <span class="pill pill-version" title="Versão do aplicativo">v<span data-app-version>1.0.2</span></span>
+      <span class="pill pill-version" title="Versão do aplicativo">v<span data-app-version>1.1.0</span></span>
       <button id="logout-btn" class="btn btn-ghost hidden" type="button">Sair</button>
     </div>
   </header>
@@ -63,6 +67,13 @@
         <p id="auth-error" class="error" role="alert"></p>
       </div>
     </section>
+
+      <div id="install-box" class="card install-box hidden">
+        <h3>Instalar o aplicativo</h3>
+        <p class="muted">Deixe o Marcelo Treino na tela inicial do celular, abrindo em tela cheia e funcionando sem internet na academia.</p>
+        <button id="install-btn" class="btn btn-primary btn-block hidden" type="button">Instalar aplicativo</button>
+        <p id="install-help" class="muted small"></p>
+      </div>
 
     <!-- ===== Área do aluno ===== -->
     <section id="view-student" class="view hidden">
@@ -107,7 +118,7 @@
         <p><strong>Quem vê:</strong> o aluno vê apenas os próprios dados. O personal/admin vê os dados dos alunos para montar e acompanhar os treinos. Não vendemos dados e não usamos os dados para publicidade.</p>
         <p><strong>Segurança:</strong> senhas ficam no serviço de autenticação (nunca em texto puro no app) e o banco usa regras de acesso por usuário (Row Level Security).</p>
         <p><strong>Seus direitos:</strong> você pode pedir acesso, correção ou exclusão dos seus dados. Para excluir a conta e os dados, use a página <a href="#/excluir-conta">Excluir minha conta</a>.</p>
-        <p class="muted small">Última atualização: versão <span data-app-version>1.0.2</span>. Antes da publicação, o dono do app deve preencher um e-mail de contato nesta página.</p>
+        <p class="muted small">Última atualização: versão <span data-app-version>1.1.0</span>. Antes da publicação, o dono do app deve preencher um e-mail de contato nesta página.</p>
       </div>
     </section>
 
@@ -137,7 +148,7 @@
       <a href="#/excluir-conta">Excluir conta</a>
       <a href="excluir-conta.html">Exclusão de conta (link público)</a>
     </nav>
-    <p class="muted small">Marcelo Treino · versão <span data-app-version>1.0.2</span> · No iPhone: Compartilhar → Adicionar à Tela de Início.</p>
+    <p class="muted small">Marcelo Treino · versão <span data-app-version>1.1.0</span> · No iPhone: Compartilhar → Adicionar à Tela de Início.</p>
   </footer>
 
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
