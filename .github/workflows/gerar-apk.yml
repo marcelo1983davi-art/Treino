@@ -97,4 +97,63 @@ jobs:
           cat > ~/.bubblewrap/config.json <<EOF
           {"jdkPath": "$JAVA_HOME", "androidSdkPath": "$ANDROID_HOME"}
           EOF
-          cat ~/.bubblewrap/config.json
+ 
+      - name: Restaurar keystore dos Secrets
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          test -n "$KEYSTORE_BASE64" || { echo "Secret ANDROID_KEYSTORE_BASE64 vazio"; exit 1; }
+          printf '%s' "$KEYSTORE_BASE64" | base64 -d > android/android.keystore
+          ls -l android/android.keystore
+
+      - name: Versao crescente (versionCode = numero da execucao)
+        id: versao
+        run: |
+          python3 - <<'PY'
+          import json, os
+          code = int(os.environ["GITHUB_RUN_NUMBER"])
+          with open("version.json", encoding="utf-8") as f:
+              nome = json.load(f)["version"]
+          with open("android/twa-manifest.json", encoding="utf-8") as f:
+              m = json.load(f)
+          m["appVersion"] = nome
+          m["appVersionCode"] = code
+          with open("android/twa-manifest.json", "w", encoding="utf-8") as f:
+              json.dump(m, f, indent=2, ensure_ascii=False)
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as f:
+              f.write(f"code={code}\nname={nome}\n")
+          print("appVersion", nome, "appVersionCode", code)
+          PY
+
+      - name: Gerar projeto Android e compilar APK assinado
+        working-directory: android
+        env:
+          BUBBLEWRAP_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          BUBBLEWRAP_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          bubblewrap update --skipVersionUpgrade
+          bubblewrap build --skipPwaValidation
+          ls -l app-release-signed.apk
+
+      - name: Conferir assinatura e impressao digital
+        working-directory: android
+        run: |
+          APKSIGNER="$ANDROID_HOME/build-tools/36.1.0/apksigner"
+          "$APKSIGNER" verify --print-certs app-release-signed.apk | grep -i "SHA-256" || true
+          mv app-release-signed.apk "marcelo-treino-${{ steps.versao.outputs.name }}-${{ steps.versao.outputs.code }}.apk"
+
+      - name: Guardar APK como artefato da execucao
+        uses: actions/upload-artifact@v4
+        with:
+          name: marcelo-treino-apk
+          path: android/marcelo-treino-*.apk
+          retention-days: 90
+
+      - name: Publicar Release baixavel
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="apk-v${{ steps.versao.outputs.name }}-${{ steps.versao.outputs.code }}"
+          gh release create "$TAG" android/marcelo-treino-*.apk \
+            --title "Marcelo Treino APK ${{ steps.versao.outputs.name }} (${{ steps.versao.outputs.code }})" \
+            --notes "APK Android do Marcelo Treino. Baixe, toque no arquivo e permita instalar. Atualizacoes instalam por cima, sem desinstalar."         cat ~/.bubblewrap/config.json
