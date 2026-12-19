@@ -156,4 +156,59 @@ jobs:
           TAG="apk-v${{ steps.versao.outputs.name }}-${{ steps.versao.outputs.code }}"
           gh release create "$TAG" android/marcelo-treino-*.apk \
             --title "Marcelo Treino APK ${{ steps.versao.outputs.name }} (${{ steps.versao.outputs.code }})" \
-            --notes "APK Android do Marcelo Treino. Baixe, toque no arquivo e permita instalar. Atualizacoes instalam por cima, sem desinstalar."         cat ~/.bubblewrap/config.json
+       # Gera o APK Android assinado e publica numa Release baixavel.
+# A logica fica em scripts/gerar_apk.sh; este arquivo e curto de proposito
+# (o Marcelo cola pelo celular, que corta ~100 linhas).
+# Secrets necessarios (Settings > Secrets and variables > Actions):
+#   ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_PASSWORD
+name: Gerar APK Android
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "android/twa-manifest.json"
+      - "scripts/gerar_apk.sh"
+      - ".github/workflows/gerar-apk.yml"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: gerar-apk
+  cancel-in-progress: false
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Node 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Gerar APK assinado e publicar Release
+        id: apk
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/gerar_apk.sh
+
+      - name: Guardar APK como artefato da execucao
+        uses: actions/upload-artifact@v4
+        with:
+          name: marcelo-treino-apk
+          path: android/marcelo-treino-*.apk
+          retention-days: 90     --notes "APK Android do Marcelo Treino. Baixe, toque no arquivo e permita instalar. Atualizacoes instalam por cima, sem desinstalar."         cat ~/.bubblewrap/config.json
