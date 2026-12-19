@@ -190,6 +190,8 @@ class TestSegurancaESql(unittest.TestCase):
         self.assertEqual(twa["fullScopeUrl"],
                          "https://marcelo1983davi-art.github.io/Treino/")
         self.assertGreaterEqual(twa["appVersionCode"], 1)
+        self.assertEqual(twa["signingKey"],
+                         {"path": "./android.keystore", "alias": "android"})
         # Assetlinks bate com pacote e impressao digital do twa-manifest.
         for caminho in (".well-known/assetlinks.json",
                         "site-raiz/.well-known/assetlinks.json"):
@@ -199,11 +201,30 @@ class TestSegurancaESql(unittest.TestCase):
             fp = alvo["sha256_cert_fingerprints"][0]
             self.assertRegex(fp, r"^([0-9A-F]{2}:){31}[0-9A-F]{2}$")
             self.assertEqual(fp, twa["fingerprints"][0]["value"])
-        # Workflow gera APK assinado via Secrets, sem chave no repo.
+        # Workflow curto (Marcelo cola pelo celular, corta ~100 linhas)
+        # chamando scripts/gerar_apk.sh, onde fica a logica.
         wf = read(".github/workflows/gerar-apk.yml")
-        for trecho in ("ANDROID_KEYSTORE_BASE64", "bubblewrap build",
-                       "GITHUB_RUN_NUMBER", "gh release create"):
+        self.assertLessEqual(len(wf.splitlines()), 60)
+        for trecho in ("ANDROID_KEYSTORE_BASE64", "scripts/gerar_apk.sh"):
             self.assertIn(trecho, wf)
+        script = read("scripts/gerar_apk.sh")
+        for trecho in ("GITHUB_RUN_NUMBER", "gh release create",
+                       "bubblewrap update --skipVersionUpgrade",
+                       "gradlew assembleRelease", "zipalign", "apksigner",
+                       "env:KS_PASS", "bin/keytool\" -list", "mavenCentral()"):
+            self.assertIn(trecho, script)
+        # Sem `bubblewrap build`: ele tambem assina um AAB nao usado e uma
+        # falha nele derruba o passo mesmo com o APK pronto (run
+        # 50423641202). Senhas aparadas: colar pelo celular pode trazer
+        # quebra de linha no fim do Secret.
+        self.assertNotIn("bubblewrap build", script)
+        self.assertIn("tr -d '\\r\\n'", script)
+        # SDK do runner via sdkmanager (setup-android falhou na run
+        # 50422698346); Bubblewrap 1.28.1 exige SDK 36/build-tools 36.1.0.
+        self.assertNotIn("uses: android-actions/setup-android", wf + script)
+        for trecho in ("sdkmanager", "--licenses", "platforms;android-36",
+                       "build-tools;36.1.0", "/usr/local/lib/android/sdk"):
+            self.assertIn(trecho, script)
         self.assertIn("*.keystore", read(".gitignore"))
         self.assertFalse((ROOT / "android" / "android.keystore").exists())
 
