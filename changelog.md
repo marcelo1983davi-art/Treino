@@ -3,6 +3,18 @@
 Toda mudança publicada ganha uma entrada aqui, com número de versão novo.
 O mesmo número vai em `version.json`, no rodapé do app e no `sw.js`.
 
+## 1.1.1 — 2026-12-20
+- Correção da abertura offline do personal/admin (APK TWA e PWA):
+  sem internet, o app não chama mais a autenticação do Supabase —
+  o `getUser()` offline voltava `user=null` com erro de rede (sem
+  lançar exceção) e o código tratava como deslogado, apagando o
+  perfil guardado e caindo na tela de login. Agora o último perfil
+  (só id/nome/e-mail/papel, sem senha/token e sem dados de alunos)
+  guardado no aparelho restaura a área do personal offline; a lista
+  de alunos só aparece com internet, e a sessão é revalidada de
+  verdade assim que a conexão volta. Sair também limpa o aparelho
+  mesmo offline.
+
 ## 1.1.0 — 2026-12-18
 - Etapa 3 (PWA instalável): manifest com ícones PNG 192/512/maskable
   (exigência do Chrome Android), gerados a partir de `icons/icon.svg`

@@ -7,7 +7,7 @@
    ===================================================================== */
 
 /* ===== 1. Constantes e estado ===== */
-const APP_VERSION = "1.1.0";
+const APP_VERSION = "1.1.1";
 const QUEUE_KEY = "mt_offline_queue_v1";
 const DEMO_KEY = "mt_demo_db_v1";
 const DEMO_SESSION_KEY = "mt_demo_session_v1";
@@ -65,6 +65,32 @@ function showView(name) {
   $("#logout-btn").classList.toggle("hidden", !currentUser);
   $("#delete-need-login").classList.toggle("hidden", Boolean(currentUser));
 }
+
+/* Último perfil conhecido (só id/nome/e-mail/papel, nunca senha/token
+   nem dados de alunos): permite reabrir logado sem internet, inclusive
+   a área do personal. É só restauração de tela neste aparelho; qualquer
+   leitura/escrita real continua exigindo sessão válida e RLS no banco,
+   e a sessão é revalidada assim que a internet volta. */
+function readProfileCache() {
+  try {
+    const cached = JSON.parse(localStorage.getItem(PROFILE_CACHE_KEY) || "null");
+    if (cached?.id && (cached.role === "admin" || cached.role === "student"))
+      return { id: cached.id, name: cached.name || "", email: cached.email || "",
+        role: cached.role };
+  } catch { /* cache corrompido: ignora */ }
+  return null;
+}
+function saveProfileCache(profile) {
+  if (!profile?.id) return;
+  localStorage.setItem(PROFILE_CACHE_KEY, JSON.stringify(
+    { id: profile.id, name: profile.name, email: profile.email, role: profile.role }));
+}
+function clearOfflineCache() {
+  localStorage.removeItem(PROFILE_CACHE_KEY);
+  localStorage.removeItem(STUDENT_CACHE_KEY);
+}
+const isNetworkError = (err) => /fetch|network|offline/i.test(
+  String(err?.message || err || ""));
 
 /* ===== 3. Camada de dados =====
    Mesma interface para os dois modos:
@@ -131,31 +157,45 @@ const Data = {
     localStorage.setItem(DEMO_SESSION_KEY, user.id);
   },
   async signOut() {
-    if (SUPABASE_READY) await sb.auth.signOut();
-    localStorage.removeItem(PROFILE_CACHE_KEY);
-    localStorage.removeItem(STUDENT_CACHE_KEY);
+    /* Sair tem que funcionar também sem internet: limpa o aparelho
+       mesmo se o servidor não responder. */
+    if (SUPABASE_READY) { try { await sb.auth.signOut(); } catch { /* offline */ } }
+    clearOfflineCache();
     localStorage.removeItem(DEMO_SESSION_KEY);
     currentUser = null;
   },
   async loadCurrentUser() {
     if (SUPABASE_READY) {
-      let user = null;
+      const cached = readProfileCache();
+      /* Sem internet, não chama a autenticação: no APK (TWA) o
+         getUser()/refresh offline pode falhar ou derrubar a sessão
+         guardada, e era isso que jogava o personal para o login.
+         Restaura a última tela (aluno ou personal) do perfil guardado;
+         sem cache, não há o que restaurar. */
+      if (!navigator.onLine)
+        return cached ? { ...cached, offlineRestored: true } : null;
+      let user = null, authError = null;
       try {
-        ({ data: { user } } = await sb.auth.getUser());
-      } catch {
-        /* Sem internet: usa a sessao guardada no aparelho e o
-           ultimo perfil conhecido, para o app abrir offline. */
-        const { data: { session } } = await sb.auth.getSession().catch(() => ({ data: {} }));
-        const cached = JSON.parse(localStorage.getItem(PROFILE_CACHE_KEY) || "null");
-        if (session?.user && cached && cached.id === session.user.id) return cached;
-        if (!session?.user) return null;
-        user = session.user;
+        ({ data: { user }, error: authError } = await sb.auth.getUser());
+      } catch (err) { authError = err; }
+      if (!user) {
+        /* getUser() offline/erro de rede NÃO lança exceção: volta
+           user=null com error. Tratar isso como "deslogado" apagava o
+           perfil guardado. Só limpa o cache quando o servidor, com
+           internet, confirma que não há sessão válida. */
+        if (authError && isNetworkError(authError) && cached)
+          return { ...cached, offlineRestored: true };
+        clearOfflineCache();
+        return null;
       }
-      if (!user) { localStorage.removeItem(PROFILE_CACHE_KEY); return null; }
       const { data: profile, error } = await sb.from("profiles")
         .select("id,name,email,role").eq("id", user.id).maybeSingle();
-      if (error) throw new Error(friendlyError(error));
-      if (profile) { localStorage.setItem(PROFILE_CACHE_KEY, JSON.stringify(profile)); return profile; }
+      if (error) {
+        if (cached && cached.id === user.id)
+          return { ...cached, offlineRestored: true };
+        throw new Error(friendlyError(error));
+      }
+      if (profile) { saveProfileCache(profile); return profile; }
       /* Fallback: conta autenticada sem profile (ex.: trigger não rodou).
          Cria o próprio profile de aluno, permitido pela política
          profiles_insert_own_student, e continua o login. */
@@ -169,16 +209,17 @@ const Data = {
       };
       const { data: created, error: insertError } = await sb.from("profiles")
         .insert(fallback).select("id,name,email,role").maybeSingle();
-      if (!insertError && created) return created;
+      if (!insertError && created) { saveProfileCache(created); return created; }
       /* Corrida com o trigger ou profile criado em outra aba: relê. */
       const { data: again } = await sb.from("profiles")
         .select("id,name,email,role").eq("id", user.id).maybeSingle();
-      if (again) return again;
+      if (again) { saveProfileCache(again); return again; }
       /* Sem conseguir gravar (ex.: política ainda não aplicada no banco),
          não trava o login: entra como aluno com os dados da conta.
          O personal precisa aplicar o schema atualizado para o profile
          ficar salvo e aparecer na lista de alunos. */
       console.error("profile fallback não gravado:", insertError);
+      saveProfileCache(fallback);
       return fallback;
     }
     const id = localStorage.getItem(DEMO_SESSION_KEY);
@@ -189,7 +230,8 @@ const Data = {
     if (SUPABASE_READY) {
       const { error } = await sb.rpc("delete_my_account");
       if (error) throw error;
-      await sb.auth.signOut();
+      try { await sb.auth.signOut(); } catch { /* conta já excluída */ }
+      clearOfflineCache();
       return;
     }
     const db = demoDb();
@@ -437,7 +479,21 @@ async function renderStudent() {
 }
 
 async function renderAdmin() {
-  const students = await Data.listStudents();
+  let students;
+  try {
+    students = await Data.listStudents();
+  } catch {
+    /* Offline: restaura a área do personal sem inventar nem guardar
+       dados de alunos no aparelho. A lista volta com a internet
+       (bindNetwork revalida a sessão e redesenha ao reconectar). */
+    $("#admin-students").innerHTML =
+      `<p class="muted">Sem internet: você está na sua área do personal, mas a lista de alunos só aparece quando a conexão voltar.</p>`;
+    $("#admin-selected-title").textContent = "Nenhum aluno selecionado";
+    $("#admin-workouts").innerHTML =
+      `<p class="muted">Conecte-se para ver e montar os treinos dos alunos.</p>`;
+    if (!navigator.onLine) toast("Sem internet: área do personal restaurada neste aparelho.");
+    return;
+  }
   $("#admin-students").innerHTML = students.length
     ? students.map((s) => `<button type="button" class="btn student-btn ${s.id === selectedStudentId ? "active" : ""}" data-student="${s.id}">${esc(s.name)}<br><span class="muted small">${esc(s.email)}</span></button>`).join("")
     : `<p class="muted">Nenhum aluno cadastrado ainda. Peça para o aluno criar a conta no app.</p>`;
@@ -557,6 +613,7 @@ function bindAuth() {
   });
   $("#workout-form").addEventListener("submit", async (ev) => {
     ev.preventDefault();
+    if (!navigator.onLine) return toast("Sem internet: conecte-se para criar treinos.");
     if (!selectedStudentId) return toast("Selecione um aluno primeiro.");
     const fd = new FormData(ev.target);
     await Data.createWorkout(selectedStudentId, fd.get("title").trim(), fd.get("day_label").trim());
@@ -598,7 +655,12 @@ async function checkVersion() {
 function bindNetwork() {
   const update = () => {
     $("#net-status").textContent = navigator.onLine ? "online" : "sem internet";
-    if (navigator.onLine) Queue.flush().then(() => { if (currentUser?.role === "student") renderStudent().catch(() => {}); });
+    if (navigator.onLine && sb) {
+      /* Voltou a internet: revalida a sessão de verdade (a restauração
+         offline era só de tela) e redesenha a área certa. */
+      refreshSession().catch(() => {});
+      Queue.flush();
+    }
   };
   addEventListener("online", update);
   addEventListener("offline", update);

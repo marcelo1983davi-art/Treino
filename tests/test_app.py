@@ -109,8 +109,30 @@ class TestPwa(unittest.TestCase):
             self.assertIn(marker, sw)
         js = read("js/app.js")
         # Abrir offline logado: ultimo perfil/treino guardados.
-        for marker in ["PROFILE_CACHE_KEY", "STUDENT_CACHE_KEY", "getSession"]:
+        for marker in ["PROFILE_CACHE_KEY", "STUDENT_CACHE_KEY", "readProfileCache"]:
             self.assertIn(marker, js)
+
+    def test_admin_abre_logado_offline(self):
+        js = read("js/app.js")
+        # Regressao APK/TWA: getUser() offline volta user=null com erro
+        # de rede (sem excecao); tratar como deslogado apagava o perfil
+        # guardado e o personal caia no login sem internet.
+        for marker in ["readProfileCache", "saveProfileCache",
+                       "clearOfflineCache", "offlineRestored",
+                       "isNetworkError", "if (!navigator.onLine)",
+                       "área do personal restaurada"]:
+            self.assertIn(marker, js)
+        # Cache offline so guarda o proprio perfil (id/nome/email/papel):
+        # nada de senha/token nem lista de alunos no aparelho.
+        cache_fn = js[js.index("function saveProfileCache"):js.index("function clearOfflineCache")]
+        for proibido in ["password", "token", "students"]:
+            self.assertNotIn(proibido, cache_fn.lower())
+        self.assertNotIn("ADMIN_CACHE", js)
+        # Cache so e limpo com internet confirmando sessao invalida,
+        # ou no sair/excluir conta.
+        self.assertIn("clearOfflineCache();\n        return null;", js)
+        # Ao reconectar, sessao e revalidada de verdade.
+        self.assertIn("navigator.onLine && sb", js)
 
     def test_fila_offline_no_app(self):
         js = read("js/app.js")
