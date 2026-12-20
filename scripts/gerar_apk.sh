@@ -5,7 +5,11 @@
 # fica aqui, que pode ser publicado sem colar).
 #
 # Secrets esperados no ambiente (Settings > Secrets and variables > Actions):
-#   ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_PASSWORD
+#   ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD
+# Neste projeto a senha da chave e a MESMA do keystore, por desenho.
+# ANDROID_KEY_PASSWORD, se existir no workflow, e ignorado de proposito:
+# ele foi colado pelo celular e divergiu, e o apksigner falhou ao
+# recuperar a chave (KeyProtector.recover) so no fim do build.
 # A chave NUNCA fica no repositorio. versionCode = numero da execucao
 # (crescente), entao o APK novo instala por cima do antigo.
 set -euo pipefail
@@ -65,18 +69,25 @@ cat ~/.bubblewrap/config.json
 # tirar, a assinatura falha. Idem espacos/quebras no base64.
 aparar() { printf '%s' "$1" | tr -d '\r\n' | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//'; }
 KS_PASS="$(aparar "${ANDROID_KEYSTORE_PASSWORD:-}")"
-KEY_PASS="$(aparar "${ANDROID_KEY_PASSWORD:-}")"
+# Senha da chave = senha do keystore (ver cabecalho). Nao ler
+# ANDROID_KEY_PASSWORD: foi ele, divergente, que quebrou a assinatura.
 test -n "${ANDROID_KEYSTORE_BASE64:-}" || { echo "Secret ANDROID_KEYSTORE_BASE64 vazio"; exit 1; }
 test -n "$KS_PASS" || { echo "Secret ANDROID_KEYSTORE_PASSWORD vazio"; exit 1; }
-test -n "$KEY_PASS" || { echo "Secret ANDROID_KEY_PASSWORD vazio"; exit 1; }
+export KS_PASS
 printf '%s' "$ANDROID_KEYSTORE_BASE64" | tr -d '[:space:]' | base64 -d > android/android.keystore
 ls -l android/android.keystore
-# Valida chave+senha+alias antes de compilar: se o Secret foi colado
-# cortado/errado, falha aqui com mensagem clara, nao no fim do build.
+# Valida keystore+alias E a senha da chave antes de compilar: se o
+# Secret foi colado cortado/errado, falha aqui com mensagem clara, nao
+# no apksigner no fim do build. O -list so confere a senha do keystore;
+# quem confere a senha da chave (recupera a chave privada) e o -certreq.
+# Senha via :env, sem aparecer na linha de comando.
 "$JAVA_HOME/bin/keytool" -list -keystore android/android.keystore \
-  -storepass "$KS_PASS" -alias android >/dev/null \
-  || { echo "Keystore/senha/alias nao conferem: confira os 3 Secrets"; exit 1; }
-echo "Keystore validado (alias android)."
+  -storepass:env KS_PASS -alias android >/dev/null \
+  || { echo "Keystore/senha/alias nao conferem: confira os Secrets"; exit 1; }
+"$JAVA_HOME/bin/keytool" -certreq -keystore android/android.keystore \
+  -storepass:env KS_PASS -keypass:env KS_PASS -alias android >/dev/null \
+  || { echo "Senha da chave nao confere (esperada a mesma do keystore)"; exit 1; }
+echo "Keystore e senha da chave validados (alias android)."
 
 # --- Versao crescente -------------------------------------------------------
 read -r VERSAO_NOME VERSAO_CODE <<EOF
@@ -114,9 +125,9 @@ BT="$ANDROID_HOME/build-tools/36.1.0"
 "$BT/zipalign" -f -p 4 \
   app/build/outputs/apk/release/app-release-unsigned.apk \
   app-release-unsigned-aligned.apk
-export KS_PASS KEY_PASS
+# --key-pass tambem com KS_PASS: senha da chave = senha do keystore.
 "$BT/apksigner" sign --ks ./android.keystore --ks-key-alias android \
-  --ks-pass env:KS_PASS --key-pass env:KEY_PASS \
+  --ks-pass env:KS_PASS --key-pass env:KS_PASS \
   --out app-release-signed.apk app-release-unsigned-aligned.apk
 "$BT/apksigner" verify --print-certs app-release-signed.apk | grep -i "SHA-256"
 

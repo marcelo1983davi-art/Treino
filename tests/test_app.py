@@ -219,6 +219,17 @@ class TestSegurancaESql(unittest.TestCase):
         # quebra de linha no fim do Secret.
         self.assertNotIn("bubblewrap build", script)
         self.assertIn("tr -d '\\r\\n'", script)
+        # Senha da chave = senha do keystore, por desenho. O Secret
+        # ANDROID_KEY_PASSWORD foi colado pelo celular, divergiu e o
+        # apksigner falhou ao recuperar a chave (KeyProtector.recover)
+        # so no fim do build: o script nao pode le-lo, usa KS_PASS nos
+        # dois lugares e valida a senha da chave cedo com -certreq
+        # (o -list so confere a senha do keystore).
+        self.assertNotIn('"${ANDROID_KEY_PASSWORD', script)
+        self.assertIsNone(re.search(r"\bKEY_PASS\b", script))
+        self.assertIn("--ks-pass env:KS_PASS --key-pass env:KS_PASS", script)
+        self.assertIn('bin/keytool" -certreq', script)
+        self.assertIn("-keypass:env KS_PASS", script)
         # SDK do runner via sdkmanager (setup-android falhou na run
         # 50422698346); Bubblewrap 1.28.1 exige SDK 36/build-tools 36.1.0.
         self.assertNotIn("uses: android-actions/setup-android", wf + script)
