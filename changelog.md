@@ -3,6 +3,9 @@
 Toda mudança publicada ganha uma entrada aqui, com número de versão novo.
 O mesmo número vai em `version.json`, no rodapé do app e no `sw.js`.
 
+## 1.4.1 — 2026-12-22
+- Atualização recarrega uma vez só por versão; fotos dos exercícios saem da pré-carga do service worker (continuam guardadas no uso, para offline).
+
 ## 1.4.0 — 2026-12-22
 - Modelo de treino intermediário 5 dias (emagrecer e definir, academia completa) para colocar em um aluno selecionado.
 

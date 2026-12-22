@@ -7,7 +7,7 @@
    ===================================================================== */
 
 /* ===== 1. Constantes e estado ===== */
-const APP_VERSION = "1.4.0";
+const APP_VERSION = "1.4.1";
 const QUEUE_KEY = "mt_offline_queue_v1";
 const DEMO_KEY = "mt_demo_db_v1";
 const DEMO_SESSION_KEY = "mt_demo_session_v1";
@@ -717,7 +717,10 @@ async function checkVersion() {
         const reg = await navigator.serviceWorker.getRegistration();
         if (reg) await reg.update();
       }
-      setTimeout(() => location.reload(), 1500);
+      if (sessionStorage.getItem("updated-to") !== remote.version) {
+        sessionStorage.setItem("updated-to", remote.version);
+        setTimeout(() => location.reload(), 2500);
+      }
     }
   } catch { /* offline: segue com a versão guardada no aparelho */ }
 }
