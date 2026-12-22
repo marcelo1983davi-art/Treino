@@ -7,7 +7,7 @@
    ===================================================================== */
 
 /* ===== 1. Constantes e estado ===== */
-const APP_VERSION = "1.2.0";
+const APP_VERSION = "1.3.0";
 const QUEUE_KEY = "mt_offline_queue_v1";
 const DEMO_KEY = "mt_demo_db_v1";
 const DEMO_SESSION_KEY = "mt_demo_session_v1";
@@ -465,6 +465,7 @@ async function renderStudent() {
           <div class="exercise-head"><strong>${esc(e.name)}</strong>
             <span class="badge">${esc(e.sets_reps)}</span></div>
           ${e.method ? `<p class="muted small">${esc(e.method)}</p>` : ""}
+          ${window.EXERCISE_IMAGES?.[e.name] ? `<img class="exercise-img" src="${window.EXERCISE_IMAGES[e.name]}" alt="${esc(e.name)}" loading="lazy">` : ""}
           <form class="log-form log-grid" data-workout="${w.id}" data-exercise="${e.id}">
             <label>Carga (kg)<input name="load_kg" type="number" step="0.5" min="0" inputmode="decimal" placeholder="Ex.: 40"></label>
             <label>Repetições<input name="reps_done" type="number" min="0" inputmode="numeric" placeholder="Ex.: 10"></label>

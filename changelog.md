@@ -3,6 +3,9 @@
 Toda mudança publicada ganha uma entrada aqui, com número de versão novo.
 O mesmo número vai em `version.json`, no rodapé do app e no `sw.js`.
 
+## 1.3.0 — 2026-12-22
+- Foto de cada exercício do cronograma fase 24 (mesmas imagens do site do cronograma, comprimidas em `js/imagens.js` para funcionar offline).
+
 ## 1.2.0 — 2026-12-22
 - Área "Meu treino" para o personal usar o app como aluno.
 - Botão "Colocar cronograma fase 24": cria os treinos A a F do cronograma do Éder Brambilla para o próprio personal, sem duplicar se já existir.

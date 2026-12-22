@@ -1,11 +1,11 @@
 /* ===== Service worker: abre offline e atualiza sozinho =====
    Troque o número da versão a cada publicação: o aparelho baixa os
    arquivos novos e apaga o cache antigo, sem precisar desinstalar. */
-const VERSION = "1.2.0";
+const VERSION = "1.3.0";
 const CACHE = "marcelo-treino-v" + VERSION;
 const CORE_FILES = [
   "./", "./index.html", "./privacidade.html", "./excluir-conta.html",
-  "./css/styles.css", "./js/config.js", "./js/app.js",
+  "./css/styles.css", "./js/config.js", "./js/app.js", "./js/imagens.js",
   "./manifest.webmanifest", "./version.json",
   "./icons/icon.svg", "./icons/icon-192.png", "./icons/icon-512.png",
   "./icons/icon-maskable-512.png", "./icons/apple-touch-icon.png"

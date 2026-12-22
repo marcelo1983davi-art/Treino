@@ -69,3 +69,5 @@ input:focus{outline:2px solid var(--green);outline-offset:1px}
 /* ===== Instalação do PWA ===== */
 .install-box{border-color:#415c1c}
 .install-box h3{margin-top:0}
+
+.exercise-img{width:100%;aspect-ratio:16/10;object-fit:contain;background:#111;border-radius:12px;margin:8px 0}
