@@ -7,7 +7,7 @@
    ===================================================================== */
 
 /* ===== 1. Constantes e estado ===== */
-const APP_VERSION = "1.4.1";
+const APP_VERSION = "1.4.2";
 const QUEUE_KEY = "mt_offline_queue_v1";
 const DEMO_KEY = "mt_demo_db_v1";
 const DEMO_SESSION_KEY = "mt_demo_session_v1";
@@ -667,6 +667,14 @@ function bindAuth() {
   });
   $("#demo-admin").addEventListener("click", async () => {
     await Data.signIn("personal@demo.local", "demo1234"); refreshSession();
+  });
+  $("#share-app").addEventListener("click", async () => {
+    const url = "https://marcelo1983davi-art.github.io/Treino/";
+    const text = "Cria sua conta no meu app de treino e me avisa, que eu monto seu treino lá:";
+    try {
+      if (navigator.share) await navigator.share({ title: "Marcelo Treino", text, url });
+      else { await navigator.clipboard.writeText(text + " " + url); toast("Link copiado. É só colar e enviar."); }
+    } catch { /* pessoa cancelou o compartilhamento */ }
   });
   $("#import-fase24").addEventListener("click", () => importFase24().catch(showError));
   $("#import-fase24-student").addEventListener("click", () => {
