@@ -69,13 +69,32 @@ O commit dispara a primeira geração automaticamente.
 5. Conferir: abre **sem barra de endereço**? Se tiver barra, o
    `assetlinks.json` da raiz ainda não está no ar ou não bateu.
 
-## Atualizações
+## Release atual e teste feito
 
-- Correção no site: só publicar o site; o APK mostra a versão nova sozinho.
-- APK novo: Actions → **Gerar APK Android** → **Run workflow**. Cada
-  execução sobe o `versionCode` (número da execução) e usa a **mesma
-  chave**, então instala por cima sem desinstalar e sem perder login/dados.
+- APK atual: `marcelo-treino-1.1.0-6.apk`, em
+  https://github.com/marcelo1983davi-art/Treino/releases/tag/apk-v1.1.0-6
+  (download direto:
+  https://github.com/marcelo1983davi-art/Treino/releases/download/apk-v1.1.0-6/marcelo-treino-1.1.0-6.apk).
+  O conteúdo exibido já é o do site v1.1.1, porque o APK abre o site
+  publicado; não precisa gerar APK novo para cada correção do site.
+- Testado no POCO do Marcelo em 2026-12-20: instalou, abriu em tela
+  cheia sem barra de endereço, logado como personal; depois da
+  correção v1.1.1 no site, abriu logado também sem internet (modo
+  avião). Etapa 4 concluída; Etapa 5 fechou as regras abaixo.
+
+## Atualizações (regras da Etapa 5)
+
+- Correção ou melhoria sai **primeiro no site**: publicar o site faz
+  a versão nova chegar a todos automaticamente (PWA e APK).
+- APK novo **só quando mudar algo do próprio Android** (ícone, nome,
+  pacote, casca TWA): Actions → **Gerar APK Android** → **Run
+  workflow**. Cada execução sobe o `versionCode` (número da
+  execução, sempre crescente) e usa a **mesma chave**, então instala
+  por cima sem desinstalar e sem perder login/dados.
 - Nunca pedir para desinstalar para atualizar.
+- Nunca declarar problema resolvido antes de testar no celular de
+  verdade (instalar/abrir, entrar, usar, fechar/reabrir, modo avião
+  quando for o caso).
 
 ## Como obter a impressão digital de novo
 

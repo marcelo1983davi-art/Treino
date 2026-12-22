@@ -74,14 +74,53 @@ pare e troque de serviço.
 6. **Preencher antes de divulgar**: e-mail de contato na política de
    privacidade (`index.html` e `privacidade.html`).
 
-## Atualizações
+## Resumo final (Etapas 1–5 concluídas)
 
-- Correção/melhoría: suba o código novo para o GitHub; o site atualiza
-  sozinho e o app no celular baixa a versão nova (ninguém desinstala).
+- **Link público do app:**
+  https://marcelo1983davi-art.github.io/Treino/
+- **APK Android baixável (Release atual):**
+  https://github.com/marcelo1983davi-art/Treino/releases/download/apk-v1.1.0-6/marcelo-treino-1.1.0-6.apk
+  (página da Release:
+  https://github.com/marcelo1983davi-art/Treino/releases/tag/apk-v1.1.0-6)
+- **Código:** repositório público `marcelo1983davi-art/Treino` no
+  GitHub (site no GitHub Pages, branch `main`); cópia local em
+  `~/workspace/apps/marcelo-treino-app/`. O arquivo de verificação do
+  APK (`assetlinks.json`) fica no repositório
+  `marcelo1983davi-art/marcelo1983davi-art.github.io`, na raiz do
+  domínio.
+- **Banco e contas:** projeto gratuito no Supabase (Auth + Postgres
+  com RLS); o endereço e a chave pública ficam em `js/config.js`. A
+  senha do banco e a chave secreta (`service_role`) ficam só no
+  painel do Supabase, nunca no código.
+- **Chave de assinatura do APK:** fora do repositório público, no
+  diretório privado `~/workspace/apps/marcelo-treino-app-privado/`
+  (permissões restritas) e nos Secrets do GitHub. Perder essa chave
+  = não conseguir atualizar o APK já instalado nas pessoas.
+- **Testado de verdade:** cadastro/login, separação de dados entre
+  duas contas de aluno, PWA instalado no POCO abrindo em tela cheia
+  e offline, APK instalado no POCO abrindo sem barra de endereço,
+  logado como personal e logado offline (v1.1.1).
+- **Ainda falta testar:** um aluno real registrando carga num treino
+  montado pelo Marcelo (fluxo completo personal → aluno) e definir o
+  e-mail de contato da política de privacidade antes de divulgar
+  amplamente.
+
+## Atualizações (regras da Etapa 5)
+
+- Correção ou melhoria sai **primeiro no site**: publicar o código
+  novo no GitHub atualiza o site sozinho e a versão nova chega a
+  todos automaticamente (PWA e APK), sem ninguém desinstalar nada.
+- APK novo **só quando mudar algo do próprio Android** (ícone, nome,
+  pacote, casca TWA); o conteúdo vem do site.
+- Todo APK novo usa a **mesma chave** de assinatura e `versionCode`
+  **crescente** (número da execução no GitHub Actions), então
+  **instala por cima** do antigo, sem desinstalar e sem perder login
+  nem dados. Nunca pedir para desinstalar para atualizar.
 - A cada publicação: aumente a versão em `version.json`, `js/app.js`
   (`APP_VERSION`), `sw.js` (`VERSION`) e registre no `changelog.md`.
-- APK Android (Etapa 4) só precisa de versão nova quando mudar algo do
-  próprio aplicativo Android; o conteúdo vem do site.
+- **Nunca declarar problema resolvido antes de testar no celular de
+  verdade** (instalar/abrir, entrar, usar a função, fechar/reabrir
+  e, quando for o caso, modo avião).
 
 ## Segurança em uma frase
 

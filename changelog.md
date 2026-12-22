@@ -3,6 +3,17 @@
 Toda mudança publicada ganha uma entrada aqui, com número de versão novo.
 O mesmo número vai em `version.json`, no rodapé do app e no `sw.js`.
 
+## Documentação — 2026-12-20 (sem mudança de versão)
+- Etapa 5 fechada: resumo final e regras de atualização registrados
+  no `README.md` e em `docs/APK.md` (correção primeiro no site chega
+  a todos; APK novo só se mudar o Android; mesma chave; `versionCode`
+  crescente; instala por cima sem desinstalar; testar no celular real
+  antes de declarar resolvido). APK atual na Release `apk-v1.1.0-6`,
+  testado no POCO (tela cheia, sem barra de endereço, logado e
+  offline na v1.1.1). Falta testar aluno real registrando carga em
+  treino montado pelo Marcelo e definir o e-mail de contato da
+  política de privacidade.
+
 ## 1.1.1 — 2026-12-20
 - Correção da abertura offline do personal/admin (APK TWA e PWA):
   sem internet, o app não chama mais a autenticação do Supabase —
