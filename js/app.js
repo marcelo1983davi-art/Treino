@@ -7,7 +7,7 @@
    ===================================================================== */
 
 /* ===== 1. Constantes e estado ===== */
-const APP_VERSION = "1.4.2";
+const APP_VERSION = "1.5.0";
 const QUEUE_KEY = "mt_offline_queue_v1";
 const DEMO_KEY = "mt_demo_db_v1";
 const DEMO_SESSION_KEY = "mt_demo_session_v1";
@@ -468,6 +468,17 @@ async function importFase24(targetId) {
   if (studentId === currentUser.id) renderStudent(); else renderAdmin();
 }
 
+function todaySets(exerciseId) {
+  const today = new Date().toISOString().slice(0, 10);
+  const sets = studentCache.logs.filter((l) => l.exercise_id === exerciseId && (l.created_at || "").startsWith(today))
+    .sort((a, b) => a.created_at.localeCompare(b.created_at));
+  if (!sets.length) return "";
+  return `<div class="today-sets">${sets.map((l, i) => `<span>Série ${i + 1}: ${l.load_kg ?? "-"} kg x ${l.reps_done ?? "-"}</span>`).join("")}</div>`;
+}
+function finishedKey() { return "finished-" + new Date().toISOString().slice(0, 10); }
+function isFinished(exerciseId) {
+  return JSON.parse(localStorage.getItem(finishedKey()) || "[]").includes(exerciseId);
+}
 async function renderStudent() {
   $("#student-hello").textContent = `Meu treino, ${currentUser.name.split(" ")[0]}`;
   $("#admin-nav-student").classList.toggle("hidden", currentUser.role !== "admin");
@@ -495,11 +506,13 @@ async function renderStudent() {
             <span class="badge">${esc(e.sets_reps)}</span></div>
           ${e.method ? `<p class="muted small">${esc(e.method)}</p>` : ""}
           ${window.EXERCISE_IMAGES?.[e.name] ? `<img class="exercise-img" src="${window.EXERCISE_IMAGES[e.name]}" alt="${esc(e.name)}" loading="lazy">` : ""}
+          ${todaySets(e.id)}
           <form class="log-form log-grid" data-workout="${w.id}" data-exercise="${e.id}">
             <label>Carga (kg)<input name="load_kg" type="number" step="0.5" min="0" inputmode="decimal" placeholder="Ex.: 40"></label>
             <label>Repetições<input name="reps_done" type="number" min="0" inputmode="numeric" placeholder="Ex.: 10"></label>
-            <button class="btn btn-primary" type="submit">Registrar</button>
+            <button class="btn btn-primary" type="submit">Registrar série</button>
           </form>
+          <button class="btn finish-exercise" data-exercise="${e.id}" type="button">${isFinished(e.id) ? "Exercício finalizado ✔ (tocar para reabrir)" : "Finalizar exercício"}</button>
         </div>`).join("") || `<p class="muted">Sem exercícios neste treino ainda.</p>`}
         <button class="btn btn-primary btn-block done-btn" data-workout="${w.id}" type="button">Marcar treino como feito</button>
       </article>`;
@@ -524,8 +537,19 @@ async function renderStudent() {
       reps_done: fd.get("reps_done") === "" ? null : Number(fd.get("reps_done")),
       created_at: new Date().toISOString()
     });
+    const load = fd.get("load_kg");
     form.reset();
+    form.elements.load_kg.value = load;
+    toast("Série registrada. Pode fazer a próxima.");
     if (navigator.onLine) renderStudent();
+  }));
+  $$(".finish-exercise").forEach((btn) => btn.addEventListener("click", () => {
+    const done = JSON.parse(localStorage.getItem(finishedKey()) || "[]");
+    const id = btn.dataset.exercise;
+    const next = done.includes(id) ? done.filter((x) => x !== id) : [...done, id];
+    localStorage.setItem(finishedKey(), JSON.stringify(next));
+    toast(next.includes(id) ? "Exercício finalizado. Próximo!" : "Exercício reaberto.");
+    renderStudent();
   }));
   $$(".done-btn").forEach((btn) => btn.addEventListener("click", async () => {
     await saveStudentRecord("completion", {

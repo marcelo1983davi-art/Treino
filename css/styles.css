@@ -71,3 +71,5 @@ input:focus{outline:2px solid var(--green);outline-offset:1px}
 .install-box h3{margin-top:0}
 
 .exercise-img{width:100%;aspect-ratio:16/10;object-fit:contain;background:#111;border-radius:12px;margin:8px 0}
+
+.today-sets{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}.today-sets span{background:#14532d;border-radius:999px;padding:6px 12px;font-size:14px}.finish-exercise{width:100%;margin-top:8px}
