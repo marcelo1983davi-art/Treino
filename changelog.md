@@ -3,6 +3,9 @@
 Toda mudança publicada ganha uma entrada aqui, com número de versão novo.
 O mesmo número vai em `version.json`, no rodapé do app e no `sw.js`.
 
+## 1.3.1 — 2026-12-22
+- Botão na área do personal para colocar o cronograma fase 24 no aluno selecionado.
+
 ## 1.3.0 — 2026-12-22
 - Foto de cada exercício do cronograma fase 24 (mesmas imagens do site do cronograma, comprimidas em `js/imagens.js` para funcionar offline).
 
