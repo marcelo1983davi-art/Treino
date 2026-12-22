@@ -7,7 +7,7 @@
    ===================================================================== */
 
 /* ===== 1. Constantes e estado ===== */
-const APP_VERSION = "1.3.1";
+const APP_VERSION = "1.4.0";
 const QUEUE_KEY = "mt_offline_queue_v1";
 const DEMO_KEY = "mt_demo_db_v1";
 const DEMO_SESSION_KEY = "mt_demo_session_v1";
@@ -423,6 +423,33 @@ const FASE24 = [
  ["E","Treino E - Posterior",[["Mesa Flexora","20, 15, 12, 10","pirâmide"],["Stiff com Barra","1x15 + 2x8-10",""],["Cadeira Flexora","4x10-12","drop-set na última"],["Agachamento Búlgaro","3x10-12",""],["Elevação Pélvica","4x10-12","pico"],["Panturrilha Sentado","3x12-15","pico"]]],
  ["F","Treino F - Superior Completo",[["Supino Reto Articulado","20, 15, 12, 10, 8","pirâmide"],["Cross Over Polia Média","2x12 + 2x8-10","drop-set na última"],["Puxador Frente Pegada Aberta Neutra","20, 15, 12, 10, 8","pirâmide"],["Remada Baixa Pegada Supinada","2x12 + 2x8-10","drop-set na última"],["Desenvolvimento Livre x Elevação Lateral com Halteres","3x10-12","bi-set"],["Tríceps Pulley Barra V","15, 12, 10, 8, 6","pirâmide"],["Rosca Direta na Polia","15, 12, 10, 8, 6","pirâmide"]]]
 ];
+
+/* Treino intermediário 5 dias: emagrecer e definir, academia completa */
+const ESPOSA = [
+ ["A","Treino A - Inferiores e Glúteo",[["Agachamento Smith","4x10-12","descanso 60s"],["Leg Press 45","3x12-15",""],["Agachamento Búlgaro","3x10 cada perna",""],["Cadeira Extensora","3x15","drop-set na última"],["Cadeira Adutora","3x15",""],["Panturrilha Sentado","4x15","pico 2s"]]],
+ ["B","Treino B - Costas e Bíceps + Cárdio",[["Puxador Alto Pegada Aberta Neutra","4x10-12","descanso 60s"],["Remada Baixa com Triângulo","3x12",""],["Remada Serrote Unilateral","3x10 cada lado",""],["Crucifixo Inverso no Voador","3x15",""],["Rosca Alternada com Halteres","3x12",""],["Abdominal Reto no Solo","3x15-20","cárdio 25 min no final"]]],
+ ["C","Treino C - Posterior e Glúteo",[["Elevação Pélvica","4x10-12","pico 2s"],["Stiff com Barra","3x10-12",""],["Mesa Flexora","3x12-15",""],["Cadeira Flexora","3x12","drop-set na última"],["Agachamento Hack","3x10-12",""],["Panturrilha Sentado","4x15",""]]],
+ ["D","Treino D - Peito, Ombro e Tríceps",[["Supino Inclinado com Halteres","3x10-12","descanso 60s"],["Peck Deck Voador","3x12-15",""],["Desenvolvimento Livre com Halteres x Elevação Frontal Alternada","3x10-12","bi-set"],["Elevação Lateral com Halteres","3x15",""],["Tríceps Pulley Corda","3x12-15",""],["Abdominal Máquina","3x15","cárdio 25 min no final"]]],
+ ["E","Treino E - Corpo Todo Metabólico",[["Agachamento Smith","3x12","circuito, descanso 45s"],["Supino Reto Articulado","3x12",""],["Puxador Frente Pegada Aberta Neutra","3x12",""],["Elevação Pélvica","3x12","pico"],["Remada Baixa Pegada Supinada","3x12",""],["Banco Romano Lombar","3x12-15","cárdio 30 min no final"]]]
+];
+async function importTemplate(template, targetId, label) {
+  if (!navigator.onLine) return toast("Sem internet: conecte-se para colocar o treino.");
+  const studentId = targetId || currentUser.id;
+  const data = studentId === currentUser.id ? studentCache : await Data.loadStudentData(studentId);
+  const existing = new Set(data.workouts.map((w) => w.title));
+  let created = 0;
+  for (const [day, title, exercises] of template) {
+    if (existing.has(title)) continue;
+    const workoutId = await Data.createWorkout(studentId, title, day);
+    let order = 1;
+    for (const [name, sets, method] of exercises)
+      await Data.createExercise(workoutId, name, sets, method, order++);
+    created++;
+  }
+  toast(created ? `${label} colocado: ${created} treino(s).` : `${label} já está neste aluno.`);
+  if (studentId === currentUser.id) renderStudent(); else renderAdmin();
+}
+
 async function importFase24(targetId) {
   if (!navigator.onLine) return toast("Sem internet: conecte-se para colocar o cronograma.");
   const studentId = targetId || currentUser.id;
@@ -645,6 +672,10 @@ function bindAuth() {
   $("#import-fase24-student").addEventListener("click", () => {
     if (!selectedStudentId) return toast("Selecione um aluno primeiro.");
     importFase24(selectedStudentId).catch(showError);
+  });
+  $("#import-esposa-student").addEventListener("click", () => {
+    if (!selectedStudentId) return toast("Selecione um aluno primeiro.");
+    importTemplate(ESPOSA, selectedStudentId, "Treino emagrecer e definir").catch(showError);
   });
   $("#logout-btn").addEventListener("click", async () => {
     await Data.signOut(); location.hash = "#/inicio"; route();

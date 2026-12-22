@@ -4,7 +4,7 @@ App do personal montar o treino de cada aluno; o aluno registra cargas,
 repetições e treinos feitos. Cada conta vê só os próprios dados
 (regras no banco, via Row Level Security).
 
-Versão atual: **1.3.1** (ver `changelog.md` e `version.json`).
+Versão atual: **1.4.0** (ver `changelog.md` e `version.json`).
 
 ## Como está organizado
 

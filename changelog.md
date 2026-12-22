@@ -3,6 +3,9 @@
 Toda mudança publicada ganha uma entrada aqui, com número de versão novo.
 O mesmo número vai em `version.json`, no rodapé do app e no `sw.js`.
 
+## 1.4.0 — 2026-12-22
+- Modelo de treino intermediário 5 dias (emagrecer e definir, academia completa) para colocar em um aluno selecionado.
+
 ## 1.3.1 — 2026-12-22
 - Botão na área do personal para colocar o cronograma fase 24 no aluno selecionado.
 
