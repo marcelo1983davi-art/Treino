@@ -7,7 +7,7 @@
    ===================================================================== */
 
 /* ===== 1. Constantes e estado ===== */
-const APP_VERSION = "1.5.0";
+const APP_VERSION = "1.5.1";
 const QUEUE_KEY = "mt_offline_queue_v1";
 const DEMO_KEY = "mt_demo_db_v1";
 const DEMO_SESSION_KEY = "mt_demo_session_v1";
@@ -508,8 +508,8 @@ async function renderStudent() {
           ${window.EXERCISE_IMAGES?.[e.name] ? `<img class="exercise-img" src="${window.EXERCISE_IMAGES[e.name]}" alt="${esc(e.name)}" loading="lazy">` : ""}
           ${todaySets(e.id)}
           <form class="log-form log-grid" data-workout="${w.id}" data-exercise="${e.id}">
-            <label>Carga (kg)<input name="load_kg" type="number" step="0.5" min="0" inputmode="decimal" placeholder="Ex.: 40"></label>
-            <label>Repetições<input name="reps_done" type="number" min="0" inputmode="numeric" placeholder="Ex.: 10"></label>
+            <label>Carga (kg)<input name="load_kg" type="number" step="0.5" min="0" inputmode="decimal" placeholder="Ex.: 40" required></label>
+            <label>Repetições<input name="reps_done" type="number" min="1" inputmode="numeric" placeholder="Ex.: 10" required></label>
             <button class="btn btn-primary" type="submit">Registrar série</button>
           </form>
           <button class="btn finish-exercise" data-exercise="${e.id}" type="button">${isFinished(e.id) ? "Exercício finalizado ✔ (tocar para reabrir)" : "Finalizar exercício"}</button>
@@ -530,6 +530,8 @@ async function renderStudent() {
   $$(".log-form").forEach((form) => form.addEventListener("submit", async (ev) => {
     ev.preventDefault();
     const fd = new FormData(form);
+    if (fd.get("load_kg") === "" || fd.get("reps_done") === "" || Number(fd.get("reps_done")) < 1)
+      return toast("Coloca a carga e as repetições da série antes de registrar.");
     await saveStudentRecord("log", {
       id: uid(), client_id: uid(), student_id: currentUser.id,
       workout_id: form.dataset.workout, exercise_id: form.dataset.exercise,
@@ -552,6 +554,10 @@ async function renderStudent() {
     renderStudent();
   }));
   $$(".done-btn").forEach((btn) => btn.addEventListener("click", async () => {
+    const today = new Date().toISOString().slice(0, 10);
+    const hasSet = studentCache.logs.some((l) => l.workout_id === btn.dataset.workout
+      && (l.created_at || "").startsWith(today) && l.load_kg != null && l.reps_done != null);
+    if (!hasSet) return toast("Registra pelo menos uma série com carga e repetições antes de marcar o treino como feito.");
     await saveStudentRecord("completion", {
       id: uid(), client_id: uid(), student_id: currentUser.id,
       workout_id: btn.dataset.workout, completed_at: new Date().toISOString()
