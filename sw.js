@@ -1,7 +1,7 @@
 /* ===== Service worker: abre offline e atualiza sozinho =====
    Troque o número da versão a cada publicação: o aparelho baixa os
    arquivos novos e apaga o cache antigo, sem precisar desinstalar. */
-const VERSION = "1.1.1";
+const VERSION = "1.2.0";
 const CACHE = "marcelo-treino-v" + VERSION;
 const CORE_FILES = [
   "./", "./index.html", "./privacidade.html", "./excluir-conta.html",

@@ -3,6 +3,10 @@
 Toda mudança publicada ganha uma entrada aqui, com número de versão novo.
 O mesmo número vai em `version.json`, no rodapé do app e no `sw.js`.
 
+## 1.2.0 — 2026-12-22
+- Área "Meu treino" para o personal usar o app como aluno.
+- Botão "Colocar cronograma fase 24": cria os treinos A a F do cronograma do Éder Brambilla para o próprio personal, sem duplicar se já existir.
+
 ## Documentação — 2026-12-20 (sem mudança de versão)
 - Etapa 5 fechada: resumo final e regras de atualização registrados
   no `README.md` e em `docs/APK.md` (correção primeiro no site chega

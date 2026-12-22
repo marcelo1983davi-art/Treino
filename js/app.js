@@ -7,7 +7,7 @@
    ===================================================================== */
 
 /* ===== 1. Constantes e estado ===== */
-const APP_VERSION = "1.1.1";
+const APP_VERSION = "1.2.0";
 const QUEUE_KEY = "mt_offline_queue_v1";
 const DEMO_KEY = "mt_demo_db_v1";
 const DEMO_SESSION_KEY = "mt_demo_session_v1";
@@ -294,11 +294,12 @@ const Data = {
     const row = { student_id: studentId, title, day_label: dayLabel || null,
       created_by: currentUser.id };
     if (SUPABASE_READY) {
-      const { error } = await sb.from("workouts").insert(row);
+      const { data, error } = await sb.from("workouts").insert(row).select("id").single();
       if (error) throw error;
-    } else {
-      const db = demoDb(); db.workouts.push({ id: uid(), ...row }); saveDemoDb(db);
+      return data.id;
     }
+    const db = demoDb(); const id = uid(); db.workouts.push({ id, ...row }); saveDemoDb(db);
+    return id;
   },
   async deleteWorkout(workoutId) {
     if (SUPABASE_READY) {
@@ -412,8 +413,36 @@ async function saveStudentRecord(type, payload) {
 function exerciseName(id) {
   return studentCache.exercises.find((e) => e.id === id)?.name || "Exercício";
 }
+
+/* Cronograma fase 24 (Team Brambilla), para o personal usar no próprio app */
+const FASE24 = [
+ ["A","Treino A - Quadríceps",[["Agachamento Smith","20, 15, 12, 10","pirâmide progressão"],["Agachamento Hack","1x15 + 2x8-10",""],["Leg Press 45","4x10-12",""],["Leg Press 180 Horizontal Bilateral","3x8-10","pico + drop-set na última"],["Cadeira Extensora","3x25-30",""],["Cadeira Adutora","3x12-15",""],["Panturrilha Sentado","3x12-15","pico 2s"]]],
+ ["B","Treino B - Peito e Tríceps",[["Supino Vertical Máquina","20, 15, 12, 10","pirâmide"],["Supino Inclinado com Halteres","1x15 + 2x10",""],["Supino Reto com Barra","3x10-12","drop-set na última"],["Cross Over Polia Alta","4x10-12","pico"],["Peck Deck Voador","3x10-12","drop-set na última"],["Tríceps Pulley Corda","2x15 + 2x8","drop-set na última"],["Tríceps Pulley Inverso","4x10-12",""]]],
+ ["C","Treino C - Costas e Bíceps",[["Puxador Alto Pegada Aberta Neutra","20, 15, 12, 10","pirâmide"],["Puxador Articulado Pegada Supinada Unilateral","2x15 + 2x10",""],["Remada Cavalinho Pegada Pronada","3x10-12",""],["Remada Baixa com Triângulo","15, 12, 10, 8","pirâmide + drop-set na última"],["Remada Serrote Unilateral","3x10-12",""],["Rosca Scott Máquina","2x15 + 2x8","drop-set na última"],["Rosca Alternada com Halteres","4x10-12",""]]],
+ ["D","Treino D - Ombro, Trapézio e Abdominal",[["Desenvolvimento Máquina Pegada Neutra","20, 15, 12, 10, 8","pirâmide"],["Elevação Lateral com Halteres","15, 12, 10, 8","pirâmide + drop-set na última"],["Desenvolvimento Livre com Halteres x Elevação Frontal Alternada","3x10-12","bi-set"],["Crucifixo Inverso no Voador","15, 12, 10, 8","pirâmide + drop-set na última"],["Remada Alta na Polia","3x10-12","slow excêntrica"],["Abdominal Reto no Solo","3x15-20",""],["Abdominal Máquina","4x10-12",""],["Banco Romano Lombar","3x12-15",""]]],
+ ["E","Treino E - Posterior",[["Mesa Flexora","20, 15, 12, 10","pirâmide"],["Stiff com Barra","1x15 + 2x8-10",""],["Cadeira Flexora","4x10-12","drop-set na última"],["Agachamento Búlgaro","3x10-12",""],["Elevação Pélvica","4x10-12","pico"],["Panturrilha Sentado","3x12-15","pico"]]],
+ ["F","Treino F - Superior Completo",[["Supino Reto Articulado","20, 15, 12, 10, 8","pirâmide"],["Cross Over Polia Média","2x12 + 2x8-10","drop-set na última"],["Puxador Frente Pegada Aberta Neutra","20, 15, 12, 10, 8","pirâmide"],["Remada Baixa Pegada Supinada","2x12 + 2x8-10","drop-set na última"],["Desenvolvimento Livre x Elevação Lateral com Halteres","3x10-12","bi-set"],["Tríceps Pulley Barra V","15, 12, 10, 8, 6","pirâmide"],["Rosca Direta na Polia","15, 12, 10, 8, 6","pirâmide"]]]
+];
+async function importFase24() {
+  if (!navigator.onLine) return toast("Sem internet: conecte-se para colocar o cronograma.");
+  const existing = new Set(studentCache.workouts.map((w) => w.title));
+  let created = 0;
+  for (const [day, title, exercises] of FASE24) {
+    if (existing.has(title)) continue;
+    const workoutId = await Data.createWorkout(currentUser.id, title, day);
+    let order = 1;
+    for (const [name, sets, method] of exercises)
+      await Data.createExercise(workoutId, name, sets, method, order++);
+    created++;
+  }
+  toast(created ? `Cronograma fase 24 colocado: ${created} treino(s).` : "O cronograma fase 24 já está no seu app.");
+  renderStudent();
+}
+
 async function renderStudent() {
   $("#student-hello").textContent = `Meu treino, ${currentUser.name.split(" ")[0]}`;
+  $("#admin-nav-student").classList.toggle("hidden", currentUser.role !== "admin");
+  $("#import-fase24").classList.toggle("hidden", currentUser.role !== "admin");
   try {
     studentCache = await Data.loadStudentData(currentUser.id);
   } catch {
@@ -566,7 +595,8 @@ function route() {
   if (hash.startsWith("#/privacidade")) return showView("privacy");
   if (hash.startsWith("#/excluir-conta")) return showView("delete");
   if (!currentUser) return showView("auth");
-  if (currentUser.role === "admin") { showView("admin"); renderAdmin().catch(showError); }
+  if (hash.startsWith("#/meu-treino")) { showView("student"); renderStudent().catch(showError); }
+  else if (currentUser.role === "admin") { showView("admin"); renderAdmin().catch(showError); }
   else { showView("student"); renderStudent().catch(showError); }
 }
 function showError(err) {
@@ -608,6 +638,7 @@ function bindAuth() {
   $("#demo-admin").addEventListener("click", async () => {
     await Data.signIn("personal@demo.local", "demo1234"); refreshSession();
   });
+  $("#import-fase24").addEventListener("click", () => importFase24().catch(showError));
   $("#logout-btn").addEventListener("click", async () => {
     await Data.signOut(); location.hash = "#/inicio"; route();
   });
