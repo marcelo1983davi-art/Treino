@@ -7,7 +7,7 @@
    ===================================================================== */
 
 /* ===== 1. Constantes e estado ===== */
-const APP_VERSION = "1.5.1";
+const APP_VERSION = "1.6.0";
 const QUEUE_KEY = "mt_offline_queue_v1";
 const DEMO_KEY = "mt_demo_db_v1";
 const DEMO_SESSION_KEY = "mt_demo_session_v1";
@@ -468,9 +468,14 @@ async function importFase24(targetId) {
   if (studentId === currentUser.id) renderStudent(); else renderAdmin();
 }
 
-function todaySets(exerciseId) {
+function sessionStart(workoutId) {
+  return localStorage.getItem("session-" + workoutId);
+}
+function todaySets(exerciseId, workoutId) {
   const today = new Date().toISOString().slice(0, 10);
-  const sets = studentCache.logs.filter((l) => l.exercise_id === exerciseId && (l.created_at || "").startsWith(today))
+  const start = workoutId ? sessionStart(workoutId) : null;
+  const sets = studentCache.logs.filter((l) => l.exercise_id === exerciseId
+    && (start ? (l.created_at || "") >= start : (l.created_at || "").startsWith(today)))
     .sort((a, b) => a.created_at.localeCompare(b.created_at));
   if (!sets.length) return "";
   return `<div class="today-sets">${sets.map((l, i) => `<span>Série ${i + 1}: ${l.load_kg ?? "-"} kg x ${l.reps_done ?? "-"}</span>`).join("")}</div>`;
@@ -506,7 +511,7 @@ async function renderStudent() {
             <span class="badge">${esc(e.sets_reps)}</span></div>
           ${e.method ? `<p class="muted small">${esc(e.method)}</p>` : ""}
           ${window.EXERCISE_IMAGES?.[e.name] ? `<img class="exercise-img" src="${window.EXERCISE_IMAGES[e.name]}" alt="${esc(e.name)}" loading="lazy">` : ""}
-          ${todaySets(e.id)}
+          ${todaySets(e.id, w.id)}
           <form class="log-form log-grid" data-workout="${w.id}" data-exercise="${e.id}">
             <label>Carga (kg)<input name="load_kg" type="number" step="0.5" min="0" inputmode="decimal" placeholder="Ex.: 40" required></label>
             <label>Repetições<input name="reps_done" type="number" min="1" inputmode="numeric" placeholder="Ex.: 10" required></label>
@@ -514,7 +519,8 @@ async function renderStudent() {
           </form>
           <button class="btn finish-exercise" data-exercise="${e.id}" type="button">${isFinished(e.id) ? "Exercício finalizado ✔ (tocar para reabrir)" : "Finalizar exercício"}</button>
         </div>`).join("") || `<p class="muted">Sem exercícios neste treino ainda.</p>`}
-        <button class="btn btn-primary btn-block done-btn" data-workout="${w.id}" type="button">Marcar treino como feito</button>
+        <button class="btn btn-block start-btn" data-workout="${w.id}" type="button">${sessionStart(w.id) ? "Treino iniciado ✔ (tocar para reiniciar)" : "Iniciar treino"}</button>
+        <button class="btn btn-primary btn-block done-btn" data-workout="${w.id}" type="button">Finalizar treino</button>
       </article>`;
     }).join("");
   }
@@ -553,15 +559,24 @@ async function renderStudent() {
     toast(next.includes(id) ? "Exercício finalizado. Próximo!" : "Exercício reaberto.");
     renderStudent();
   }));
+  $$(".start-btn").forEach((btn) => btn.addEventListener("click", () => {
+    localStorage.setItem("session-" + btn.dataset.workout, new Date().toISOString());
+    toast("Treino iniciado. Bora!");
+    renderStudent();
+  }));
   $$(".done-btn").forEach((btn) => btn.addEventListener("click", async () => {
     const today = new Date().toISOString().slice(0, 10);
+    const start = sessionStart(btn.dataset.workout);
     const hasSet = studentCache.logs.some((l) => l.workout_id === btn.dataset.workout
-      && (l.created_at || "").startsWith(today) && l.load_kg != null && l.reps_done != null);
+      && (start ? (l.created_at || "") >= start : (l.created_at || "").startsWith(today))
+      && l.load_kg != null && l.reps_done != null);
     if (!hasSet) return toast("Registra pelo menos uma série com carga e repetições antes de marcar o treino como feito.");
     await saveStudentRecord("completion", {
       id: uid(), client_id: uid(), student_id: currentUser.id,
       workout_id: btn.dataset.workout, completed_at: new Date().toISOString()
     });
+    localStorage.removeItem("session-" + btn.dataset.workout);
+    toast("Treino finalizado. Parabéns!");
     if (navigator.onLine) renderStudent();
   }));
   Queue.renderBanner();
