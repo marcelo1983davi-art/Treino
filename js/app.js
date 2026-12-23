@@ -7,7 +7,7 @@
    ===================================================================== */
 
 /* ===== 1. Constantes e estado ===== */
-const APP_VERSION = "1.6.1";
+const APP_VERSION = "1.6.2";
 const QUEUE_KEY = "mt_offline_queue_v1";
 const DEMO_KEY = "mt_demo_db_v1";
 const DEMO_SESSION_KEY = "mt_demo_session_v1";
@@ -770,9 +770,16 @@ async function checkVersion() {
         const reg = await navigator.serviceWorker.getRegistration();
         if (reg) await reg.update();
       }
-      if (sessionStorage.getItem("updated-to") !== remote.version) {
-        sessionStorage.setItem("updated-to", remote.version);
-        setTimeout(() => location.reload(), 2500);
+      /* Tenta de novo se a recarga ainda pegou a versão antiga (antes
+         desistia na sessão), mas no máximo uma vez por minuto. */
+      const lastTry = Number(sessionStorage.getItem("update-try-at") || 0);
+      if (Date.now() - lastTry > 60000) {
+        sessionStorage.setItem("update-try-at", String(Date.now()));
+        setTimeout(() => {
+          const u = new URL(location.href);
+          u.searchParams.set("v", remote.version.replaceAll(".", ""));
+          location.replace(u.href);
+        }, 2500);
       }
     }
   } catch { /* offline: segue com a versão guardada no aparelho */ }
@@ -860,7 +867,7 @@ async function init() {
     banner.classList.remove("hidden");
   }
   if ("serviceWorker" in navigator)
-    navigator.serviceWorker.register("sw.js").catch(() => {});
+    navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).catch(() => {});
   await checkVersion();
   await refreshSession();
   await Queue.flush();

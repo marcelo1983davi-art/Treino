@@ -1,7 +1,7 @@
 /* ===== Service worker: abre offline e atualiza sozinho =====
    Troque o número da versão a cada publicação: o aparelho baixa os
    arquivos novos e apaga o cache antigo, sem precisar desinstalar. */
-const VERSION = "1.6.1";
+const VERSION = "1.6.2";
 const CACHE = "marcelo-treino-v" + VERSION;
 const CORE_FILES = [
   "./", "./index.html", "./privacidade.html", "./excluir-conta.html",
@@ -22,7 +22,8 @@ self.addEventListener("install", (event) => {
       /* Um arquivo faltando (ex.: PNG ainda não gerado pelo workflow)
          não pode derrubar a instalação inteira do service worker. */
       .then((cache) => Promise.allSettled(
-        [...CORE_FILES, ...CDN_FILES].map((url) => cache.add(url))))
+        [...CORE_FILES, ...CDN_FILES].map((url) =>
+          cache.add(new Request(url, { cache: "no-store" })))))
       .then(() => self.skipWaiting())
   );
 });
@@ -59,7 +60,9 @@ self.addEventListener("fetch", (event) => {
   }
   // Páginas e arquivos do app: rede primeiro, cache como reserva offline.
   event.respondWith(
-    fetch(event.request)
+    /* no-store: sem isso o cache HTTP do GitHub Pages (10 min) entrega
+       a versão antiga mesmo com rede, e a atualização "não chega". */
+    fetch(new Request(event.request, { cache: "no-store" }))
       .then((response) => {
         const copy = response.clone();
         caches.open(CACHE).then((cache) => cache.put(event.request, copy));

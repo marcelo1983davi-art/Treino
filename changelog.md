@@ -3,6 +3,9 @@
 Toda mudança publicada ganha uma entrada aqui, com número de versão novo.
 O mesmo número vai em `version.json`, no rodapé do app e no `sw.js`.
 
+## 1.6.2 — 2026-12-22
+- Atualização sem limpar cache: arquivos do app são buscados sem o cache HTTP do GitHub Pages, o service worker é conferido sem cache e, se a recarga ainda pegar a versão antiga, o app tenta de novo (no máximo uma vez por minuto).
+
 ## 1.6.1 — 2026-12-22
 - Botão Iniciar treino movido para o começo de cada treino, logo abaixo do título.
 
