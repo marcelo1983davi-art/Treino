@@ -3,6 +3,9 @@
 Toda mudança publicada ganha uma entrada aqui, com número de versão novo.
 O mesmo número vai em `version.json`, no rodapé do app e no `sw.js`.
 
+## 1.6.1 — 2026-12-22
+- Botão Iniciar treino movido para o começo de cada treino, logo abaixo do título.
+
 ## 1.6.0 — 2026-12-22
 - Botão Iniciar treino em cada treino: começa sessão nova mesmo repetindo o treino na semana; séries e finalizar contam a partir do início.
 

@@ -7,7 +7,7 @@
    ===================================================================== */
 
 /* ===== 1. Constantes e estado ===== */
-const APP_VERSION = "1.6.0";
+const APP_VERSION = "1.6.1";
 const QUEUE_KEY = "mt_offline_queue_v1";
 const DEMO_KEY = "mt_demo_db_v1";
 const DEMO_SESSION_KEY = "mt_demo_session_v1";
@@ -506,6 +506,7 @@ async function renderStudent() {
       return `<article class="workout-card">
         <div class="exercise-head"><h3>${esc(w.title)}</h3>
         ${w.day_label ? `<span class="badge">${esc(w.day_label)}</span>` : ""}</div>
+        <button class="btn btn-primary btn-block start-btn" data-workout="${w.id}" type="button">${sessionStart(w.id) ? "Treino iniciado ✔ (tocar para reiniciar)" : "Iniciar treino"}</button>
         ${exercises.map((e) => `<div class="exercise">
           <div class="exercise-head"><strong>${esc(e.name)}</strong>
             <span class="badge">${esc(e.sets_reps)}</span></div>
@@ -519,7 +520,6 @@ async function renderStudent() {
           </form>
           <button class="btn finish-exercise" data-exercise="${e.id}" type="button">${isFinished(e.id) ? "Exercício finalizado ✔ (tocar para reabrir)" : "Finalizar exercício"}</button>
         </div>`).join("") || `<p class="muted">Sem exercícios neste treino ainda.</p>`}
-        <button class="btn btn-block start-btn" data-workout="${w.id}" type="button">${sessionStart(w.id) ? "Treino iniciado ✔ (tocar para reiniciar)" : "Iniciar treino"}</button>
         <button class="btn btn-primary btn-block done-btn" data-workout="${w.id}" type="button">Finalizar treino</button>
       </article>`;
     }).join("");
