@@ -3,6 +3,9 @@
 Toda mudança publicada ganha uma entrada aqui, com número de versão novo.
 O mesmo número vai em `version.json`, no rodapé do app e no `sw.js`.
 
+## 1.7.0 — 2026-12-29
+- Modo foco: ao tocar em Iniciar treino, a tela mostra só o treino escolhido. Ao finalizar o treino, voltam a aparecer todos. Botão "Ver todos os treinos" volta sem finalizar.
+
 ## 1.6.2 — 2026-12-22
 - Atualização sem limpar cache: arquivos do app são buscados sem o cache HTTP do GitHub Pages, o service worker é conferido sem cache e, se a recarga ainda pegar a versão antiga, o app tenta de novo (no máximo uma vez por minuto).
 

@@ -7,7 +7,7 @@
    ===================================================================== */
 
 /* ===== 1. Constantes e estado ===== */
-const APP_VERSION = "1.6.2";
+const APP_VERSION = "1.7.0";
 const QUEUE_KEY = "mt_offline_queue_v1";
 const DEMO_KEY = "mt_demo_db_v1";
 const DEMO_SESSION_KEY = "mt_demo_session_v1";
@@ -468,6 +468,14 @@ async function importFase24(targetId) {
   if (studentId === currentUser.id) renderStudent(); else renderAdmin();
 }
 
+/* Treino escolhido para treinar agora: enquanto ele estiver ativo,
+   a tela mostra só ele. Finalizar (ou voltar) mostra todos de novo. */
+function activeWorkoutKey() { return "active-workout-" + (currentUser?.id || ""); }
+function activeWorkoutId() { return localStorage.getItem(activeWorkoutKey()); }
+function setActiveWorkout(id) {
+  if (id) localStorage.setItem(activeWorkoutKey(), id);
+  else localStorage.removeItem(activeWorkoutKey());
+}
 function sessionStart(workoutId) {
   return localStorage.getItem("session-" + workoutId);
 }
@@ -498,15 +506,21 @@ async function renderStudent() {
     if (!navigator.onLine) toast("Sem internet: mostrando seu treino guardado no aparelho.");
   }
   const box = $("#student-workouts");
+  const activeId = activeWorkoutId();
+  const visibleWorkouts = activeId
+    ? studentCache.workouts.filter((w) => w.id === activeId) : studentCache.workouts;
+  if (activeId && !visibleWorkouts.length) setActiveWorkout(null);
   if (!studentCache.workouts.length) {
     box.innerHTML = `<div class="card"><p>Seu personal ainda não montou seu treino aqui. Assim que ele montar, aparece nesta tela.</p></div>`;
   } else {
-    box.innerHTML = studentCache.workouts.map((w) => {
+    box.innerHTML = visibleWorkouts.map((w) => {
       const exercises = studentCache.exercises.filter((e) => e.workout_id === w.id);
       return `<article class="workout-card">
         <div class="exercise-head"><h3>${esc(w.title)}</h3>
         ${w.day_label ? `<span class="badge">${esc(w.day_label)}</span>` : ""}</div>
-        <button class="btn btn-primary btn-block start-btn" data-workout="${w.id}" type="button">${sessionStart(w.id) ? "Treino iniciado ✔ (tocar para reiniciar)" : "Iniciar treino"}</button>
+        ${activeId === w.id
+          ? `<button class="btn btn-block back-btn" type="button">← Ver todos os treinos</button>`
+          : `<button class="btn btn-primary btn-block start-btn" data-workout="${w.id}" type="button">Iniciar treino</button>`}
         ${exercises.map((e) => `<div class="exercise">
           <div class="exercise-head"><strong>${esc(e.name)}</strong>
             <span class="badge">${esc(e.sets_reps)}</span></div>
@@ -561,7 +575,12 @@ async function renderStudent() {
   }));
   $$(".start-btn").forEach((btn) => btn.addEventListener("click", () => {
     localStorage.setItem("session-" + btn.dataset.workout, new Date().toISOString());
+    setActiveWorkout(btn.dataset.workout);
     toast("Treino iniciado. Bora!");
+    renderStudent();
+  }));
+  $$(".back-btn").forEach((btn) => btn.addEventListener("click", () => {
+    setActiveWorkout(null);
     renderStudent();
   }));
   $$(".done-btn").forEach((btn) => btn.addEventListener("click", async () => {
@@ -576,8 +595,9 @@ async function renderStudent() {
       workout_id: btn.dataset.workout, completed_at: new Date().toISOString()
     });
     localStorage.removeItem("session-" + btn.dataset.workout);
+    setActiveWorkout(null);
     toast("Treino finalizado. Parabéns!");
-    if (navigator.onLine) renderStudent();
+    renderStudent();
   }));
   Queue.renderBanner();
 }
