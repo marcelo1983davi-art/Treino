@@ -7,7 +7,7 @@
    ===================================================================== */
 
 /* ===== 1. Constantes e estado ===== */
-const APP_VERSION = "1.7.0";
+const APP_VERSION = "1.7.1";
 const QUEUE_KEY = "mt_offline_queue_v1";
 const DEMO_KEY = "mt_demo_db_v1";
 const DEMO_SESSION_KEY = "mt_demo_session_v1";
@@ -538,14 +538,26 @@ async function renderStudent() {
       </article>`;
     }).join("");
   }
+  /* Com um treino selecionado, o histórico é só dele e só de hoje
+     (a partir do Iniciar treino, se houver). Sem seleção, é o geral. */
+  const today = new Date().toISOString().slice(0, 10);
+  const activeStart = activeId ? sessionStart(activeId) : null;
+  const inScope = (workoutId, when) => !activeId
+    || (workoutId === activeId
+      && (activeStart ? (when || "") >= activeStart : (when || "").startsWith(today)));
   const history = [
-    ...studentCache.logs.map((l) => ({ when: l.created_at,
-      text: `${exerciseName(l.exercise_id)} — ${l.load_kg ?? "-"} kg x ${l.reps_done ?? "-"} reps` })),
-    ...studentCache.completions.map((c) => ({ when: c.completed_at, text: "Treino concluído ✔" }))
+    ...studentCache.logs.filter((l) => inScope(l.workout_id, l.created_at))
+      .map((l) => ({ when: l.created_at,
+        text: `${exerciseName(l.exercise_id)} — ${l.load_kg ?? "-"} kg x ${l.reps_done ?? "-"} reps` })),
+    ...studentCache.completions.filter((c) => inScope(c.workout_id, c.completed_at))
+      .map((c) => ({ when: c.completed_at, text: "Treino concluído ✔" }))
   ].sort((a, b) => b.when.localeCompare(a.when)).slice(0, 20);
+  const historyTitle = document.querySelector("#view-student h3");
+  if (historyTitle) historyTitle.textContent = activeId
+    ? "Histórico de hoje deste treino" : "Histórico recente";
   $("#student-history").innerHTML = history.length
     ? history.map((h) => `<div class="history-item"><span>${esc(h.text)}</span><span class="muted small">${fmtDate(h.when)}</span></div>`).join("")
-    : `<p class="muted">Nenhum registro ainda. Seu histórico aparece aqui.</p>`;
+    : `<p class="muted">${activeId ? "Nenhuma série registrada neste treino hoje ainda." : "Nenhum registro ainda. Seu histórico aparece aqui."}</p>`;
 
   $$(".log-form").forEach((form) => form.addEventListener("submit", async (ev) => {
     ev.preventDefault();

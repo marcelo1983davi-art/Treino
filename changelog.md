@@ -3,6 +3,9 @@
 Toda mudança publicada ganha uma entrada aqui, com número de versão novo.
 O mesmo número vai em `version.json`, no rodapé do app e no `sw.js`.
 
+## 1.7.1 — 2026-12-29
+- Com um treino selecionado, o histórico embaixo mostra só as séries de hoje daquele treino. Sem seleção, volta o histórico geral.
+
 ## 1.7.0 — 2026-12-29
 - Modo foco: ao tocar em Iniciar treino, a tela mostra só o treino escolhido. Ao finalizar o treino, voltam a aparecer todos. Botão "Ver todos os treinos" volta sem finalizar.
 
